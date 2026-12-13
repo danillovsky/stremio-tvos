@@ -1,9 +1,9 @@
 {
-  "About Origin": "Sobre o Origin",
-  "Hide Origin": "Ocultar Origin",
+  "About Origin": "Sobre o Stremio",
+  "Hide Origin": "Ocultar Stremio",
   "Hide Others": "Ocultar outros",
   "Show All": "Mostrar tudo",
-  "Quit Origin": "Encerrar Origin",
+  "Quit Origin": "Encerrar Stremio",
   "Services": "Serviços",
   "Edit": "Editar",
   "Cut": "Cortar",
@@ -17,6 +17,6 @@
   "Minimize": "Minimizar",
   "Bring All to Front": "Trazer tudo para a frente",
   "Help": "Ajuda",
-  "Origin on GitHub": "Origin no GitHub",
+  "Origin on GitHub": "Stremio no GitHub",
   "Report an Issue…": "Informar um problema…"
 }

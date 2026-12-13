@@ -27,6 +27,8 @@ typedef struct {
   float t, dur; /* seconds elapsed / duration */
   Ease ease;
   int on;
+  float vel, om; /* this build: its speed now (units a second), and a spring's stiffness while it carries one */
+  int spring; /* retargeted while moving: it glides on as a critically damped spring, its speed kept (no restart) */
 } Tween;
 
 static inline float ease_apply(Ease e, float x) {
@@ -75,10 +77,25 @@ static inline void tween_set(Tween *t, float v) {
   t->from = t->to = t->v = v;
   t->on = 0;
   t->t = 0;
+  t->vel = 0;
+  t->spring = 0;
 }
 static inline void tween_to(Tween *t, float target, float dur, Ease e) {
   if (t->to == target && (t->on || t->v == target))
     return;
+  if (t->on && dur > 0 && t->vel != 0 && e != EASE_LINEAR) {
+    /* a new target while it moves (a key held, presses in quick succession): it bends toward the new one at the speed
+       it has, as a spring would, instead of starting a fresh curve from a standstill (the jolt of each press) */
+    t->from = t->v;
+    t->to = target;
+    t->spring = 1;
+    t->om = 5.2f / (dur * ANIM_SPEED);
+    t->t = 0;
+    t->dur = dur * ANIM_SPEED;
+    t->ease = e;
+    return;
+  }
+  t->spring = 0;
   t->from = t->v;
   t->to = target;
   t->t = 0;
@@ -96,13 +113,30 @@ static inline int tween_tick(Tween *t, float dt) {
     return 0;
   anim_moves++;
   t->t += dt;
+  if (t->spring) { /* critically damped, solved exactly for the step: steady at any frame rate */
+    float x0 = t->v - t->to, c = t->vel + t->om * x0, ex = expf(-t->om * dt);
+    float xn = (x0 + c * dt) * ex;
+    t->vel = (c - t->om * (x0 + c * dt)) * ex;
+    t->v = t->to + xn;
+    float span = fabsf(t->to - t->from), eps = 0.0004f + 0.0006f * span;
+    if ((fabsf(xn) < eps && fabsf(t->vel) < eps * 8) || t->t > t->dur * 4) {
+      t->v = t->to;
+      t->vel = 0;
+      t->on = 0;
+      t->spring = 0;
+    }
+    return 1;
+  }
   float x = t->t / t->dur;
   if (x >= 1) {
     t->v = t->to;
+    t->vel = 0;
     t->on = 0;
     return 1;
   }
+  float pv = t->v;
   t->v = t->from + (t->to - t->from) * ease_apply(t->ease, x);
+  t->vel = dt > 0 ? (t->v - pv) / dt : 0;
   return 1;
 }
 static inline int tween_done(const Tween *t) {

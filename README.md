@@ -1,226 +1,202 @@
-<p align="center"><img src="docs/banner.png" width="640" alt="Origin"></p>
+<p align="center"><img src="docs/tvos/icon.png" width="140" alt="Ícone"></p>
 
-<p align="center">A fast, native app for your Stremio and Nuvio accounts and addons, written in C.<br>For LG webOS TVs, Android TV, Google TV, Fire TV, Android phones (beta), Windows, Macs (beta) and Samsung TVs (preview).</p>
+# Stremio para Apple TV (tvOS)
 
-<p align="center"><a href="https://github.com/betterstremio/origin/releases/latest"><b>Download</b></a> · <a href="https://betterstremio.github.io/">Website</a> · <a href="docs/releases/3.0.0.md">What's new in 3.0.0</a> · <a href="https://github.com/betterstremio/origin/issues">Issues</a> · <a href="docs/code-signing-policy.md">Code signing policy</a> · <a href="docs/privacy.md">Privacy</a></p>
+[![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue.svg)](LICENSE)
+[![Plataforma: tvOS 15+](https://img.shields.io/badge/tvOS-15%2B-7B5BF5)](#requisitos)
+[![Download](https://img.shields.io/github/v/release/danillovsky/stremio-tvos?label=download&color=7B5BF5)](../../releases/latest)
 
-![Home, with the top bar, a billboard and Continue Watching](docs/shots/home.jpg)
+Um app nativo de Stremio para o Apple TV, com a interface redesenhada no estilo do próprio tvOS e do Apple TV+.
 
-You bring your own Stremio or Nuvio account and your own addons. The app ships empty, hosts and indexes nothing, and plays only the stream links your addons return.
+> **Projeto de estudo, sem fins comerciais e não oficial.** Este app foi feito como estudo, a partir de um desafio. Ele é baseado no [Origin](https://github.com/betterstremio/origin), um cliente de código aberto (GPL-3.0) para contas e addons do Stremio. Não é distribuído pela Stremio, e o nome é usado só para identificar com o que ele funciona. Nada é vendido: o código está aqui, inteiro, e o IPA é gratuito.
 
-<sub>Stremio™ and Nuvio are the names of their owners. This project is independent and unofficial, and is not affiliated with, endorsed by or sponsored by Stremio or Nuvio. The names only describe compatibility.</sub>
+![Início, com o destaque grande e as fileiras](docs/tvos/home.jpg)
 
-## Speed comes first
-Speed is the reason Origin exists. It draws every screen itself, in C, with no browser engine inside.
+Você entra com a sua conta do Stremio e usa os seus addons. O app não hospeda nem indexa nenhum conteúdo: ele só toca os links que os seus addons devolvem.
 
-- The LG package is 5.5 MB.
-- On an LG C1, Home's first row of pictures is ready about half a second after Home opens.
-- Posters stay compressed in memory. On the same TV, peak memory in our poster test fell from about 300 MB to about 150 MB in 3.0.0.
-- Rows fetch their titles only as you get near them.
+## Sumário
+- [O que tem de diferente](#o-que-tem-de-diferente)
+- [Requisitos](#requisitos)
+- [Instalação](#instalação)
+  - [Apps que assinam o IPA](#apps-que-assinam-o-ipa)
+  - [Adicionar como fonte](#adicionar-como-fonte)
+  - [Conferir o download](#conferir-o-download)
+- [Limitações](#limitações)
+- [Compilar você mesmo](#compilar-você-mesmo)
+- [Contribuir](#contribuir)
+- [Créditos e licença](#créditos-e-licença)
 
-## Screens
-<table>
-<tr>
-<td width="50%"><img src="docs/shots/shows.jpg" alt="The Shows tab"><br><sub>Shows: a billboard, then rows picked for you</sub></td>
-<td width="50%"><img src="docs/shots/anime.jpg" alt="The Anime tab"><br><sub>Anime, with rows from AniList</sub></td>
-</tr>
-<tr>
-<td><img src="docs/shots/card.jpg" alt="A card opened wide on Home"><br><sub>Rest on a card and it opens wide</sub></td>
-<td><img src="docs/shots/profile-menu.jpg" alt="The profile menu open over Home"><br><sub>Switch profiles from your picture</sub></td>
-</tr>
-<tr>
-<td><img src="docs/shots/details.jpg" alt="A film's details page"><br><sub>Details, cast and reviews</sub></td>
-<td><img src="docs/shots/profiles.jpg" alt="Who's watching, with a PIN on one profile"><br><sub>Nuvio profiles, with PIN locks</sub></td>
-</tr>
-</table>
+## O que tem de diferente
 
-<a href="docs/brag.mp4"><img src="docs/brag.jpg" width="360" alt="The launch video from version 2.0.0"></a><br>
-<sub>▶ <a href="docs/brag.mp4">The launch video from version 2.0.0</a>, when the app was called Better Stremio (78 s)</sub>
+Todas as funções do Origin continuam. O que mudou foi a interface e o comportamento no Apple TV.
 
-## Download
-Get the file for your device from [the latest release](https://github.com/betterstremio/origin/releases/latest). Every name starts with `io.github.betterstremio.origin_<version>`.
+### Interface
+- **Início no estilo Netflix e Apple TV+:**
+  - um destaque grande no topo, com trailer, logo, tipo (Filme ou Série), ano, duração, descrição e bolinhas para passar entre os títulos;
+  - Séries e Filmes têm o seu próprio destaque.
+- **Card em foco:** abre largo com o trailer e o logo por cima, e a nota, o ano e a sinopse embaixo da fileira.
+- **Pôsteres maiores**, mais fáceis de ler do sofá.
+- **Continuar assistindo** com o nome e a descrição do título.
+- **Página do filme no estilo Apple TV+:**
+  - o trailer passa em tela cheia no fundo;
+  - as informações ficam pequenas no canto de baixo;
+  - "Estrelando…" aparece ao lado dos botões;
+  - dá para deslizar para os lados e passar para o próximo título da fileira sem voltar.
+- **Botões discretos de vidro**, com o foco branco do tvOS, sem cores fortes.
+- **Player redesenhado no estilo do tvOS:**
+  - botões pequenos e claros;
+  - barra de tempo de ponta a ponta;
+  - selos de qualidade com contorno (4K, HDR, Dolby, áudio, legenda).
+- **Tipografia:** Plus Jakarta Sans, a fonte do Stremio, em todo o app.
+- **Tela de descanso** só com os filmes passando, sem relógio.
 
-| Device | File | Needs |
+![Página do filme](docs/tvos/titulo.jpg)
+
+### Controle e comportamento
+- **Trackpad do Siri Remote corrigido**, inclusive no controle preto de 1ª geração:
+  - deslizar sem clicar anda pelos itens;
+  - dá para mudar de direção sem tirar o dedo.
+- **O Apple TV não dorme no meio do filme**, nem enquanto carrega.
+- **Legendas automáticas:**
+  - filme dublado no seu idioma: começa sem legenda;
+  - filme em outro idioma: a legenda liga sozinha no seu idioma, já sincronizada;
+  - o botão de legenda só liga e desliga, e as opções completas ficam num botão ao lado.
+- **Animações:** com mola, o card em foco cresce e inclina um pouco seguindo o dedo, e as abas deslizam.
+- **Sem tutoriais** a cada abertura, e sem o aviso de classificação no começo do filme.
+
+### Desempenho
+- Parado, o app desenha 30 quadros por segundo em vez de 60. Ao mexer no controle, volta a 60 na hora.
+- A memória de imagens é limitada no Apple TV HD (2 GB), para o sistema não fechar o app.
+
+![Player](docs/tvos/player.jpg)
+
+## Requisitos
+- Apple TV HD ou Apple TV 4K, com tvOS 15 ou mais novo.
+- Um Mac ou PC na mesma rede Wi-Fi do Apple TV, para instalar.
+- Uma conta do Stremio com os seus addons.
+
+## Instalação
+
+Baixe o arquivo `.ipa` na página de [Releases](../../releases/latest).
+
+Apps de fora da App Store precisam ser **assinados** com um certificado da Apple para abrir no Apple TV. Quanto tempo a instalação dura depende do certificado:
+
+| Certificado | Custo | Validade |
 |---|---|---|
-| LG TV | `_arm.ipk`, or install from the Homebrew Channel | webOS 3 or later |
-| Android TV, Google TV, most TV boxes | `_android-arm64.apk` | Android 7.0 or later |
-| Fire TV sticks, older boxes | `_android-armv7.apk` | Android 7.0 or later |
-| Android phones and tablets (beta) | `_android-phone-beta.apk` | Android 7.0 or later |
-| Windows PC | `_windows_setup.exe`, or `_windows_portable.zip` | Windows 10 or 11, 64-bit |
-| Mac with Apple Silicon (beta) | `_macos-arm64.dmg` | M1 or newer, macOS 11 or later |
-| Mac with an Intel chip (beta) | `_macos-intel.dmg` | macOS 11 or later |
-| iPhone and iPad (sideloaded) | `_ios.ipa` | iOS 15 or later; sign it with AltStore, SideStore or Sideloadly |
-| Apple TV (sideloaded) | `_tvos.ipa` | tvOS 15 or later; sign it with your own Apple ID (Xcode's Devices window or a sideloading tool that does tvOS) |
-| Samsung TV (preview, not yet run on a Samsung TV) | `_tizen-beta.tpk` | Tizen 4 or later |
+| Apple ID comum | grátis | 7 dias (depois é só reinstalar) |
+| Serviço pago de certificado | cerca de US$ 10 a 25 | cerca de 1 ano |
+| Conta de desenvolvedor da Apple | US$ 99 por ano | 1 ano |
 
-`_android.apk` holds both Android CPU types and works on any of them.
+### Apps que assinam o IPA
 
-**Code signing policy:** Origin has applied for free Windows code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). The Windows files are not signed yet. See the [code signing policy](docs/code-signing-policy.md).
+O Apple TV não tem navegador nem instalador próprio, então o IPA é assinado e enviado a partir de um computador.
 
-<details>
-<summary><b>LG webOS</b></summary>
+| App | Onde roda | Observação |
+|---|---|---|
+| [Sideloadly](https://sideloadly.io) | Mac e Windows | O mais simples. Testado neste projeto, num Apple TV HD. |
+| [Xcode](https://developer.apple.com/xcode/) | Mac | O caminho oficial da Apple, pela janela Devices. |
+| [AltStore Classic](https://altstore.io) + AltServer | Mac e Windows | Aceita a [fonte](#adicionar-como-fonte) deste projeto. Não testado no Apple TV. |
 
-With [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) on the TV, add this repository in its Settings:
+Apps que assinam direto no iPhone (Feather, ESign, Scarlet) instalam no próprio iPhone, não no Apple TV.
 
-```
-https://betterstremio.github.io/webos/apps.json
-```
+As formas mais comuns estão abaixo, da mais fácil à que dura mais.
 
-Origin then shows up in the Homebrew Channel's app list and installs from there, with no computer needed. New versions show up there too. Or install the `.ipk` on a TV in Developer Mode. See [Compatibility](docs/compatibility.md).
-</details>
+### Opção 1: Sideloadly com o seu Apple ID (grátis, vale 7 dias)
 
-<details>
-<summary><b>Android TV, Google TV, Fire TV and TV boxes (Nokia, Nvidia SHIELD and others)</b></summary>
+O [Sideloadly](https://sideloadly.io) assina o IPA com o seu próprio Apple ID e instala pela rede.
 
-**1. Pick the file.** All of them are on [the latest release](https://github.com/betterstremio/origin/releases/latest), and all need Android 7.0 or later.
+1. **Instale o Sideloadly** no Mac ou no Windows.
+   - No Windows, instale também o iTunes e o iCloud baixados do site da Apple, não os da Microsoft Store.
+2. **Pareie o Apple TV:**
+   - deixe o computador e o Apple TV na mesma rede Wi-Fi;
+   - no Apple TV, abra **Ajustes > Remotos e Dispositivos > App Remoto e Dispositivos** e deixe essa tela aberta;
+   - no Mac, se precisar, pareie pelo **Xcode > Window > Devices and Simulators**, com o código que aparece na TV.
+3. **Instale:**
+   - abra o Sideloadly e escolha o Apple TV na lista de dispositivos;
+   - arraste o arquivo `.ipa` para a janela;
+   - entre com o seu Apple ID e clique em **Start**.
+4. O app aparece na tela inicial do Apple TV como **Stremio**.
 
-| Your device | Take |
-|---|---|
-| Fire TV Stick | `_android-armv7.apk`. Most Fire TV Sticks run a 32-bit system, even where the chip is 64-bit |
-| Nvidia SHIELD TV Pro, and Android TV or Google TV boxes and TVs with a 64-bit system | `_android-arm64.apk` |
-| Nvidia SHIELD TV (2019, the tube, not the Pro) | `_android.apk`. This model is often reported to run a 32-bit system, so the arm64 file may not install. The row below covers it |
-| Nokia and other TV boxes, or you do not know, or the one above will not install | `_android.apk`. It holds both and works on any of them, but is bigger |
+Com Apple ID gratuito, a assinatura vale **7 dias**. Depois disso, o app para de abrir e é só repetir o passo 3. Seus dados e o login continuam. A Apple também limita uma conta gratuita a 3 apps instalados assim.
 
-Fire TV needs Fire OS 6 or later (Android 7.1 and up). Look under Settings > My Fire TV > About. Fire OS 5 is Android 5.1, which is too old. Fire TV devices that run Vega OS instead of Fire OS (first the Fire TV Stick 4K Select, 2025) are reported not to install Android apps at all, so none of these files would work there. That is reported, not tried by us. Once Origin is installed it checks for new versions itself and fetches the file for its own CPU type, so you choose only the first time.
+> Dica: se o Sideloadly reclamar do identificador do app, ative nas opções avançadas a troca do *bundle ID*. O app funciona igual.
 
-**2. Allow installs from outside the store.**
-- Fire TV: Settings > My Fire TV > Developer options. If "Developer options" is missing, open About and select the device name 7 times. Then turn on Install unknown apps for the app you install with (Downloader or your file manager). If that app is not in the list yet, install it first (step 3) and come back, because on a fresh Fire TV the list shows only apps that are already installed. Older Fire OS has one switch called Apps from Unknown Sources instead.
-- Android TV and Google TV: nothing to do first. Android asks the first time you open an APK, and sends you to a settings page where you allow that one app (Downloader, your file manager or your browser).
+### Opção 2: Xcode (grátis, vale 7 dias)
+Se você já usa o Xcode, entre com o seu Apple ID em **Xcode > Settings > Accounts**. Depois, instale o IPA assinado pela janela **Devices and Simulators**. A validade é a mesma da opção 1.
 
-**3. Install it, by one of these ways.**
+### Opção 3: conta de desenvolvedor da Apple (US$ 99 por ano)
+Com o [Apple Developer Program](https://developer.apple.com/programs/), a assinatura vale **1 ano**. Você usa o Sideloadly ou o Xcode do mesmo jeito, só que entrando com a conta de desenvolvedor. É a opção mais estável para quem não quer reinstalar toda semana.
 
-*Downloader (no computer).* Install [Downloader](https://www.aftvnews.com/downloader/) (by AFTVnews) from the Amazon Appstore or Google Play. Open it, type this address in the URL box and press Go:
+### Opção 4: serviços pagos de certificado (cerca de 1 ano)
+Alguns serviços registram o seu aparelho numa conta de desenvolvedor deles e vendem um certificado que dura cerca de 1 ano. Os preços giram em torno de US$ 10 a US$ 25. Com o certificado em mãos, você assina o IPA no Sideloadly e o app dura muito mais que 7 dias.
 
-```
-https://github.com/betterstremio/origin/releases/latest
-```
+Antes de pagar, confira:
+- se o serviço **assina apps de Apple TV (tvOS)**, porque muitos só atendem iPhone e iPad;
+- as avaliações do serviço, porque são empresas de terceiros e a Apple pode cancelar certificados.
 
-Scroll to Assets, pick the file from step 1, and when the download ends choose Install. Downloader can also take a direct link, which has the version in it (use the file name from step 1, not always the arm64 one): `https://github.com/betterstremio/origin/releases/download/v<version>/io.github.betterstremio.origin_<version>_android-arm64.apk`. Downloader asks to delete the APK afterwards: say yes, it is not needed any more.
+### Adicionar como fonte
 
-*USB stick (a "pen").* Yes, this works. On a computer, download the file from step 1 and copy it to a USB stick (FAT32 first: not every Fire TV mounts exFAT) and plug it into the TV or box. Install a file manager on it from the store (Fire TV: the Amazon Appstore; Android TV: Google Play), open the stick, select the APK and choose Install. A Fire TV Stick has no USB port for a stick, so it needs an OTG adapter that also takes power. A TV box with a USB port needs nothing.
-
-*ADB over the network (from a computer).* Turn on debugging on the TV: on Fire TV, Developer options > ADB debugging; on Android TV, select Build in Settings > Device Preferences > About 7 times, then in Developer options turn on USB debugging (or Network debugging where there is one). Find the TV's address (Fire TV: Settings > My Fire TV > About > Network; Android TV: Settings > Network). With [adb](https://developer.android.com/tools/releases/platform-tools) on the computer:
+Este repositório tem uma fonte no formato do AltStore, que lista a versão mais nova com link, tamanho e SHA-256. Apps de assinatura que aceitam fontes mostram o app e baixam o IPA direto por ela:
 
 ```
-adb connect 192.168.1.50:5555
-adb install -r path/to/the-file-from-step-1.apk
+https://raw.githubusercontent.com/danillovsky/stremio-tvos/main/stremio-tvos-source.json
 ```
 
-Replace the address with the TV's, and `path/to/the-file-from-step-1.apk` with the file you downloaded in step 1 (for a Fire TV Stick, the `_android-armv7.apk`). Approve the "Allow USB debugging?" prompt on the TV the first time. The 5555 port is for older Android TV and for Fire TV. On Google TV with Android 11 or later, Wireless debugging uses other ports: on the TV open Developer options > Wireless debugging > Pair device with pairing code, run `adb pair <ip:pairing-port>` with the address and pairing code shown there, then `adb connect` to the IP and port shown on the main Wireless debugging screen (not 5555).
+Cole esse endereço na área **Sources** (ou **Fontes**) do app de assinatura.
 
-**4.** Open Origin, choose Stremio or Nuvio at the top, and sign in by scanning the code with your phone, or with your email.
+### Conferir o download
 
-If it will not install, or opens and closes at once, say which device and Fire OS or Android version you have in [Issues](https://github.com/betterstremio/origin/issues). Origin is not yet tested on a real TV box or Fire TV stick (see Tested on below), so that report helps.
-</details>
+Cada Release traz o arquivo `.sha256` junto do IPA. Para conferir que o IPA chegou inteiro e é o mesmo publicado aqui, rode no Terminal, na pasta do download:
 
-<details>
-<summary><b>Android phones and tablets (beta)</b></summary>
+```bash
+shasum -a 256 -c io.github.betterstremio.origin_3.2.1_tvos.ipa.sha256
+```
 
-Download the phone-beta APK on the phone and open it. Android asks once to allow installs from your browser or file manager. Sign in with your browser on the same phone, or with your email.
+A resposta deve ser `OK`.
 
-It is the same app as the TV one, with its own touch screens: rows you swipe, a card with a preview when you hold a title, and films that play sideways. Reviews, More like this and right-to-left languages are not there yet.
+## Limitações
+- **Não oficial.** A Stremio não dá suporte a este app. Problemas com ele devem ser relatados aqui, não para a Stremio nem para o Origin.
+- **O mesmo identificador do Origin** (`io.github.betterstremio.origin`): se você já tem o Origin oficial instalado no Apple TV, este app o substitui. Para ter os dois, troque o *bundle ID* no Sideloadly.
+- **Torrents não tocam no tvOS.** Use addons que devolvem links diretos ou de serviços de debrid.
+- **Login do Nuvio, Trakt e TMDB:** as chaves desses serviços ficam com os mantenedores do Origin e não vêm neste build. O login com conta do Stremio funciona normalmente.
+- **Atualização automática:** o app não se atualiza sozinho. Baixe o IPA novo em Releases e instale por cima.
 
-<img src="docs/shots/phone.jpg" width="240" alt="Home on a phone">
-</details>
+## Compilar você mesmo
 
-<details>
-<summary><b>Windows</b></summary>
+É preciso um Mac com Xcode e o SDK do tvOS.
 
-1. Run the setup. It installs for your user only, without an administrator prompt, to `%LOCALAPPDATA%\Programs\Origin`, and adds Origin to the Start menu. Or extract the portable zip anywhere and run `Origin.exe`.
-2. The files are not code-signed yet (see the [code signing policy](docs/code-signing-policy.md)), so SmartScreen may say the publisher is unknown. Choose More info, then Run anyway. To check the setup, compare its SHA-256 with the `.sha256` file next to it in the release. For the portable zip, compare it with the SHA-256 that GitHub shows for the file in the release.
-3. The setup and the portable zip are scanned with Microsoft Defender before they are published. If Defender still stops it on your PC, please say so in [Issues](https://github.com/betterstremio/origin/issues).
+```bash
+# 1. Baixa e compila as bibliotecas para o tvOS (uma vez só)
+bash tools/apple/build-deps.sh tvos
 
-Settings and sign-in are kept in `%LOCALAPPDATA%\io.github.betterstremio.origin`. Uninstalling asks whether to remove them too, and keeps them unless you say so; a silent uninstall keeps them.
-</details>
+# 2. Compila o app e gera o IPA em dist/
+BUILD_ROOT=$HOME/obuild/origin bash packaging/tvos/pack.sh
+```
 
-<details>
-<summary><b>Mac (beta)</b></summary>
+Se o código estiver numa pasta sincronizada com o iCloud (como Documentos), mantenha o `BUILD_ROOT` fora dela. O iCloud quebra a assinatura dos arquivos.
 
-1. Open the DMG and drag Origin to Applications. Macs with Apple Silicon (M1 and newer) use `_macos-arm64.dmg`, Macs with an Intel chip `_macos-intel.dmg` (Apple menu > About This Mac says which).
-2. The app is not signed with an Apple Developer ID. Before you open it the first time, open Terminal and run `xattr -dr com.apple.quarantine /Applications/Origin.app`. Without this, macOS may refuse to open it, and on macOS 26 even Open Anyway in System Settings can leave Origin bouncing in the Dock with no window. If that already happened, quit it first (Option-Command-Esc, Force Quit), then run the command. To check a download, compare its SHA-256 with the `.sha256` file next to it in the release.
-3. The keyboard stands in for the remote: arrows, Return and Escape, Space to play and pause. Command-F searches, Control-Command-F or F11 is fullscreen, and Command-Q quits.
+Para o simulador de Apple TV:
 
-Settings and sign-in are kept in `~/Library/Application Support/io.github.betterstremio.origin`.
-</details>
+```bash
+TVOS_SLICE=simulator OUT=$HOME/obuild/origin/sim BUILD_ROOT=$HOME/obuild/origin-sim bash packaging/tvos/pack.sh
+```
 
-<details>
-<summary><b>Samsung TVs (preview)</b></summary>
+Mais detalhes em [docs/building.md](docs/building.md). O README original do Origin está em [docs/ORIGIN-README.md](docs/ORIGIN-README.md).
 
-A first Samsung build, not yet run on a Samsung TV. You install it with Apps2Samsung on a TV in Developer Mode, and install updates the same way. It builds on Stremio Origin's Samsung port, which so far works best on TVs from about 2018 to 2020. See the [Samsung guide](docs/tizen.md).
-</details>
+## Contribuir
 
-**Updates:** Settings > About shows a new version when there is one. The app downloads it and checks its SHA-256 before installing. On Windows and on a Mac it closes, installs the new version and opens again. On a Mac, Origin replaces itself where it is, so it must sit in a folder you can write to, such as Applications; the download does not go through the browser, so there is nothing to run again from step 2. If Origin runs from the DMG or from a folder it cannot change, it opens the new DMG in your browser instead and says why: drag Origin to Applications as the first time. On an iPhone or iPad, an app cannot install itself: Origin hands the new IPA to AltStore or SideStore if one of them is installed, and opens it in your browser if not. On an Apple TV, Origin only says a new version is out: install the new IPA the way you installed the old one.
+Sugestões e correções são bem-vindas. Abra uma [issue](../../issues) com:
+- o modelo do Apple TV e a versão do tvOS;
+- o que você fez, o que esperava e o que aconteceu;
+- se possível, uma foto da tela.
 
-## Coming from 2.x or from Stremio Origin
-From 3.0.0 the app id is `io.github.betterstremio.origin`. Origin and Stremio Origin no longer replace each other, so both can be installed on one TV.
+Pull requests também são bem-vindos, desde que sigam a licença GPL-3.0.
 
-- **Updating from 2.1.12:** the update installs the new app and opens it. On its first start it copies your sign-in, profiles and settings from the old Origin, then removes the old app and its torrent folder. Android asks you once to confirm the removal.
-- **webOS on 2.1.11 or older:** the update installs 3.0.0 beside the old app. Open the new one once and it imports your data the same way.
-- **Android and Windows on 2.1.11 or older:** the app updates to 2.1.12 first, then to 3.0.0. If you install 3.0.0 by hand on Android instead, sign in again.
-- **Windows portable:** the old `Origin.exe` stays where it was. Delete it once 3.0.0 runs.
-- Origin only imports from its own older versions. It never reads or changes Stremio Origin's data.
+## Créditos e licença
+- **[Origin](https://github.com/betterstremio/origin)**, de betterstremio: a base deste app (C, SDL2, libmpv).
+- **[Stremio](https://www.stremio.com)**: o visual de referência e o ecossistema de addons.
+- **[Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans)**: licença SIL Open Font License (veja `assets/fonts/PLUS-JAKARTA-SANS-LICENSE.txt`).
 
-## What it does
-**Tabs:** Search, Home, Shows, Movies, Anime, Catalogue, Live TV and My List across the top, with your profile picture on the left. Settings > Tabs turns Shows, Movies, Anime, Catalogue and Live TV on or off. Anime and Live TV start off, and Live TV shows only when an addon has a live catalogue. Phones show them as chips under the top bar, tablets in the dock.
+Stremio é marca da SmartCode OOD. Este projeto de estudo não é afiliado, endossado nem patrocinado pela Stremio ou pela SmartCode OOD. O nome indica só com o que o app funciona.
 
-**For You:** about 36 rows made from what you watch: Because you watched, Top picks, your languages and genres, More with an actor, New on a service, and rows by mood. Shows and Movies get their own: Watch again, Binge-worthy and more. There is a rotating billboard, and Top 10 movies and series in your region. Continue Watching has no limit.
-
-**Previews:** rest on a card and a short clip or trailer from IMDb plays inside it, with sound. These ask your stream addons for nothing. Previews can also play the title itself, or be turned off. [How previews work](docs/previews.md).
-
-**Watching:** the best stream for your device and connection in one press. Episodes, sources, subtitles and audio, skip intro and recap, a next-episode card, styled subtitles and subtitle sync, HDR and Dolby Vision where your screen supports them, and P2P with a buffer sized to your device.
-
-Settings > Playback > Instant seeking applies each seek-button press immediately, retaining the usual acceleration for rapid repeated taps. The seek tag shows the cumulative jump for the current tap sequence, without counting playback progress. It requests a precise position where supported, so short jumps do not snap back to an earlier keyframe; decoding and buffering can still take time. Progress-bar clicks and drag releases keep their existing seek behavior; seek keys are ignored while the bar is held. On webOS, rapid instant presses are coalesced with at least 350 ms between sends to protect the playback pipeline. The setting is off by default, so consecutive presses normally add up before seeking.
-
-Settings > Playback > Hold Play/Pause for 2x enables temporary 2x playback while holding Play/Pause (Space on Windows) for 450 ms. Release restores the previous speed; a short tap still toggles play/pause. A top-centre notice in the app's notification style slides down during the boost, showing 2x followed by fast-forward arrows, and slides back up on release. Holds do not start paused videos, and interrupted input restores the speed without toggling playback. The setting is off by default and appears on platforms with playback-speed support.
-
-**Accounts and profiles:** sign in to Stremio or Nuvio with a QR code or your email, or keep both signed in and switch under Settings > Account. Each keeps its own library, addons and sign-in on the device. Nuvio profiles have their own addons, library and rows, with PIN locks, and you can add one from the picker, up to Nuvio's limit of 6. A Stremio account has none of its own, so Settings > Account > Add a profile makes them on this device (up to 6, with an optional PIN, a name and a colour each): each keeps its own list, watch progress and remembered streams, shares the account's addons, and only the first one syncs with Stremio.
-
-**Everywhere:** made for a remote: the arrows, OK and Back do everything. 11 languages, including Arabic (right to left). Collections imported from your phone, in the Catalogue tab. Updates from inside the app.
-
-**Per platform:** webOS: DTS converted on the TV, an optional USB drive for P2P, and casting from your phone. Android: DTS and TrueHD where the device decodes them or passes them to a receiver. Windows: mouse and keyboard (type on Home to search, F11 for fullscreen), a layout that fits the window, DTS and TrueHD played by the app itself, and 5.1 or 7.1 folded down to stereo for headphones without clipping. Mac (beta): the same as Windows, with the Command key where Windows has Ctrl, and hardware decoding with VideoToolbox.
-
-## Set up For You
-Recommendations need your own free [TMDB](https://www.themoviedb.org/settings/api) API key. If you sign in with Nuvio and saved a TMDB key there, Origin uses it. Otherwise add it under Settings > For You > TMDB key: on a TV from your phone, on Windows by copying the key and pressing OK on that row. Trakt is optional and adds ratings and reviews, with your own client id. No keys are built into the app.
-
-## Tested on
-| Platform | Tested |
-|---|---|
-| webOS | LG C1 (webOS 6.5) and webOS 4.4 |
-| Android TV | Google TV emulator (Android 14), and the 32-bit build through Android's ARM translation. Not yet on a real TV box or Fire TV stick |
-| Android phones | Emulators and one tablet |
-| Windows | One PC (Windows 11, NVIDIA RTX 5080, 4K at 240 Hz) and Windows' software renderer. Not yet on Intel or AMD graphics |
-| Mac | One MacBook Air (M1, 8 GB, macOS 26). Not yet on macOS 11 to 15 |
-| Samsung | Not run on a Samsung TV yet |
-
-Reports are welcome, with your device and system version: [Issues](https://github.com/betterstremio/origin/issues).
-
-## Privacy
-- Sign-in goes directly to Stremio or Nuvio. Your accounts stay on the device.
-- No analytics. Nothing is sent to the developer.
-- Recommendations are worked out on your device. It asks TMDB about titles in your library, using your key.
-- Previews from IMDb look up clips on IMDb. When IMDb has none, Origin can fall back to a trailer and ask matching addons for the title's details. Only the optional "The title itself" preview asks your addons for stream links, for the card you rest on and the next one.
-- To find the next episode, Continue Watching can request episode lists for recently watched series from matching addons in the background. For IMDb titles, it may also ask Cinemeta.
-- Logs stay on the device. Sharing them is your choice: the app seals them and shows a short code.
-- Origin checks for a new version about eight seconds after it starts, once it is idle, and then about every 6 hours, on the project's website or GitHub. Like any request, it shows your IP address and the app's version, but nothing about your account or what you watch. Turn it off with "Check for updates automatically" in Settings > About, or in the Windows setup.
-
-Every request the app makes, and who receives it: [Privacy](docs/privacy.md).
-
-## Building
-One codebase serves every platform, and everything builds in Linux or WSL. `tools/release.sh build X.Y.Z` makes every package. See [Building](docs/building.md) for each platform, the tests and the code style.
-
-## Support
-- [ko-fi.com/blueee123](https://ko-fi.com/blueee123)
-
-## Credits
-- Origin began as Better Stremio, a fork of [Stremio Origin](https://github.com/stremio-origin/webos) (GPL-3.0).
-- This product uses the TMDB API but is not endorsed or certified by TMDB.
-- P2P: [Nuvio Engine](https://github.com/NuvioMedia/nuvio-engine) (GPL-3.0); the app ships a modified version.
-- Collections and Nuvio accounts: the collection format, how sources resolve, and the account sign-in and sync follow [NuvioTVSmart](https://github.com/NuvioMedia/NuvioTVSmart) (GPL-3.0).
-- Interface sounds: [Interface Sounds](https://kenney.nl/assets/interface-sounds) by Kenney (CC0).
-- The glass look: [liquid-glass-react](https://github.com/rdev/liquid-glass-react) by rdev; the app ships a modified version.
-- Samsung TVs: the native backend and .NET hosts come from [Stremio Origin for Samsung](https://github.com/stremio-origin/tizen) (GPL-3.0), and the Tizen 4 to 5.5 host from [Nuvio Legacy](https://github.com/iqui27/nuvio-native-legacy) (GPL-3.0); the app ships modified versions.
-- Typeface: [Onest](https://github.com/googlefonts/onest) (SIL Open Font License 1.1).
-- Android video: [AndroidX Media3 / ExoPlayer](https://github.com/androidx/media) (Apache-2.0). Window and input: [SDL](https://libsdl.org) (zlib). Network: [curl](https://curl.se) with [Mbed TLS](https://github.com/Mbed-TLS/mbedtls).
-
-## Licence
-GPL-3.0, see [LICENSE](LICENSE). Third-party components and their licences: [third_party/licenses/README.txt](third_party/licenses/README.txt).
+Distribuído sob a **GNU GPL-3.0**, a mesma licença do Origin (veja [LICENSE](LICENSE)). Qualquer pessoa pode estudar, modificar e redistribuir, desde que mantenha a mesma licença e publique o código.

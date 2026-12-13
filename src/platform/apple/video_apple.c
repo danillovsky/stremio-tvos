@@ -911,6 +911,9 @@ static void on_prop(mpv_event_property *p, int id) {
     break;
   }
 }
+#if TARGET_OS_TV
+extern void tvos_idle_timer(int allowed); /* remote_tvos.m: UIApplication's idleTimerDisabled */
+#endif
 static void keep_awake(int on) { /* a film playing keeps the display on; a preview in a card does not */
   if (on == awake)
     return;
@@ -928,6 +931,9 @@ static void keep_awake(int on) { /* a film playing keeps the display on; a previ
     SDL_DisableScreenSaver();
   else
     SDL_EnableScreenSaver();
+#if TARGET_OS_TV
+  tvos_idle_timer(!on); /* and said to UIKit itself, in case SDL's call did not land */
+#endif
 #endif
 }
 void video_pump(void) {
@@ -1032,7 +1038,21 @@ void video_pump(void) {
   }
   if (!S.active && tgt.tex)
     gfx_target_free(&tgt); /* (no video: the texture's memory goes back) */
-  keep_awake(st == VID_PLAYING && R.w >= SB_W * 0.9f);
+  /* a film, not a preview in a card: the picture fills the screen one way or the other (a 4:3 or narrower film fills
+     its height, with bars at the sides). Loading and a stall count as playing: only a pause or the end let the TV
+     sleep */
+  int film = R.w >= SB_W * 0.9f || R.h >= SB_H * 0.9f;
+  keep_awake(film && (st == VID_PLAYING || st == VID_BUFFERING || st == VID_LOADING));
+#if TARGET_OS_TV
+  {
+    static Uint32 again;
+    if (awake && SDL_TICKS_PASSED(SDL_GetTicks(), again)) {
+      tvos_idle_timer(0); /* said again every 20 s while a film plays: the system can turn the idle timer back on (after
+                             Siri, the Control Center, a return from the background) */
+      again = SDL_GetTicks() + 20000;
+    }
+  }
+#endif
 }
 /* playback speed: held controls and the phone's Speed choice */
 int video_set_rate(float rate) {

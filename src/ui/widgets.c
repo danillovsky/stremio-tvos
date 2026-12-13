@@ -760,8 +760,10 @@ void focus_tick(FocusPop *f, float dt) {
 }
 /* ---- the focus lift ---- */
 #define LIFT_N 32
-#define LIFT 0.09f /* how much it grows (clearly: the focused card must stand out at a glance) */
-#define LIFT_DUR 0.24f /* in and out */
+#define LIFT 0.10f /* how much it grows (clearly: the focused card must stand out at a glance) */
+#define LIFT_DUR 0.24f /* out */
+#define LIFT_IN_DUR 0.34f /* in: a small overshoot, as tvOS's focus pops */
+#define TILT_PX 9.0f /* this build: how far the focused card leans toward the finger on the remote's surface */
 #define GLARE_DUR 0.55f /* the glare's one pass */
 typedef struct {
   unsigned long long key;
@@ -771,6 +773,11 @@ typedef struct {
   int on;
 } LiftE;
 static LiftE LT[LIFT_N];
+static float tiltWX, tiltWY, tiltX, tiltY; /* the finger's lean, wanted and as shown (smoothed) */
+void lift_set_tilt(float x, float y, int on) {
+  tiltWX = on ? x : 0;
+  tiltWY = on ? y : 0;
+}
 static unsigned liftFrame;
 static unsigned long long liftCur;
 /* the lift's own shadow and glass, weaker (a row melting over a background trailer: the card fades as the row does,
@@ -800,6 +807,13 @@ static LiftE *lift_find(unsigned long long key, int make) {
 }
 void lift_tick(float dt) {
   liftFrame++;
+  {
+    float a = 1 - expf(-dt * 12); /* the lean follows the finger softly, and settles back as softly */
+    tiltX += (tiltWX - tiltX) * a;
+    tiltY += (tiltWY - tiltY) * a;
+    if (fabsf(tiltX) > 0.002f || fabsf(tiltY) > 0.002f || tiltWX != 0 || tiltWY != 0)
+      anim_moves++;
+  }
   for (int i = 0; i < LIFT_N; i++) {
     LiftE *e = &LT[i];
     if (!e->key)
@@ -822,7 +836,7 @@ float lift_begin_z(unsigned long long key, int focused, float hold, float x, flo
     e->seen = liftFrame;
     if (focused && !e->on) {
       e->on = 1;
-      tween_to(&e->k, 1, LIFT_DUR, GLIDE_EASE);
+      tween_to(&e->k, 1, LIFT_IN_DUR, EASE_OUT_BACK);
       e->t0 = app_now();
     } else if (!focused && e->on) {
       e->on = 0;
@@ -834,15 +848,18 @@ float lift_begin_z(unsigned long long key, int focused, float hold, float x, flo
   }
   float hk = hold > 0 ? ease_apply(EASE_IN_OUT, hold) : 0,
         s = (1 + zoom * k) * (1 - 0.04f * hk); /* held: it sinks a little while the line runs */
+  float kk = k > 1 ? 1 : k < 0 ? 0 : k, lx = e && e->on ? tiltX * TILT_PX * kk : 0,
+        ly = e && e->on ? tiltY * TILT_PX * kk : 0;
+  gfx_offset_push(lx, ly); /* (the lean: the card follows the finger a few pixels, its shadow the other way) */
   gfx_scale_push(s, s, x + w / 2, y + h / 2);
   if (k > 0.002f)
-    gfx_shadow(x, y + 14, w, h, r, 34, BLACK_A((int)(160 * k)));
+    gfx_shadow(x - lx * 0.6f, y + 18 - ly * 0.6f, w, h, r, 46, BLACK_A((int)(175 * kk)));
   return k;
 }
 void lift_ring(unsigned long long key, float x, float y, float w, float h, float r) {
   LiftE *e = lift_find(key, 0);
   if (e && e->k.v > 0.002f)
-    gfx_ring_out(x, y, w, h, r, 3, acc_a(0.95f * e->k.v));
+    gfx_ring_out(x, y, w, h, r, 3, WHITE_A((int)(242 * e->k.v)));
 }
 void lift_end(unsigned long long key, float x, float y, float w, float h, float r) {
   LiftE *e = lift_find(key, 0);
@@ -850,19 +867,15 @@ void lift_end(unsigned long long key, float x, float y, float w, float h, float 
     float k = e->k.v;
     gfx_rrect_v(x, y, w, h, r, WHITE_A((int)(24 * k)),
                 WHITE_A(0)); /* the glass: light from above, faint, in the shape itself */
-    float p = (float)((app_now() - e->t0) / GLARE_DUR);
-    /* the glare's one pass, then it rests, faint, near the far edge for as long as the focus stays: the focused card is
-       plain to see */
+    /* this build: no pass across the card (a sweep stutters on the A8); a soft glare resting where the light falls,
+       moving with the lean of the finger on the remote, as Apple TV's own cards do */
     if (e->on) {
-      float q = ease_apply(EASE_IN_OUT, p < 0   ? 0
-                                        : p > 1 ? 1
-                                                : p),
-            pos = -0.2f + 1.0f * q,
-            al = 78 * q + 110 * sinf(3.14159f * q); /* bright as it crosses, settling to its faint rest */
+      float pos = 0.72f + tiltX * 0.35f, al = 64 + 26 * fabsf(tiltX);
       gfx_glare(x, y, w, h, r, pos, WHITE_A((int)(al * k)));
     }
   }
   gfx_scale_pop();
+  gfx_offset_pop();
 }
 /* a remote key drawn as on the remote, then what it does: OK, Back and Down round, the colour keys a small rounded
    block with two dots; y is the line's middle. Returns the width taken. */

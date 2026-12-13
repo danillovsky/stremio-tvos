@@ -9,8 +9,9 @@ void splash_draw(void);
 int splash_up(void); /* the start screen is showing (or leaving) */
 int splash_covers(void); /* a phone's start screen is all that is seen: what is under it need not be painted */
 int splash_signed_in(void); /* ... as the loading right after signing in */
-/* the name as the start screen draws it (its O a drawn ring), its left edge at x and the O's top at y, px the font
-   size; returns its width. For the sign-in and other first screens */
+/* Stremio's logo as the start screen draws it (the mark, then the word), its top left at x, y, px the word's size;
+   returns its width. For the sign-in and other first screens */
 float splash_wordmark_draw(float x, float y, int px, uint32_t color);
 float splash_wordmark_width(int px);
+void stremio_mark_draw(float cx, float cy, float s, float alpha); /* the diamond alone, s wide */
 #endif

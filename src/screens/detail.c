@@ -28,6 +28,8 @@
 #include "screens/revpanel.h"
 #include "screens/confirmcard.h"
 #include "core/parental.h"
+#include "screens/btrailer.h"
+#include "screens/board.h"
 #include "core/rating.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,10 +43,13 @@
 #define MAXBTN 9
 #define MAXSEASON 64
 #define MAXPPL 9
-#define PP_STEP 154.0f /* a face's column 140 + 14 */
-#define BD 76.0f /* a round button */
+#define FACE 92.0f /* a face's photo (it was 124: the faces pushed the buttons down the page) */
+#define FCOL 136.0f /* a face's column (its name's width) */
+#define PP_STEP 144.0f /* a face's column + 8 */
+#define DESC_W 0.40f /* the synopsis' share of the page's width: the backdrop shows beside it */
+#define BD 62.0f /* a round button (this build: small, as Apple TV+'s) */
 #define BG 16.0f /* between them */
-#define DESC_LH 42.0f /* the synopsis: 28px at 1.5, at most 122px */
+#define DESC_LH 31.0f /* the synopsis: 28px at 1.5, at most 122px */
 typedef struct {
   int n;
   const cJSON **eps;
@@ -423,7 +428,7 @@ static float hold_w(void) {
   static unsigned lg;
   if (!w || lg != i18n_gen()) {
     lg = i18n_gen();
-    w = text_width(T(HOLD_STREAMS), 26, 600, 0);
+    w = text_width(T(HOLD_STREAMS), 22, 600, 0);
   }
   return w;
 }
@@ -714,6 +719,37 @@ static void on_face(int i, const char *id, const char *img, void *ud) {
   snprintf(p->img, sizeof p->img, "%s", img);
   p->settled = 1;
 }
+/* this build: "Starring A, B and C", as Apple TV+'s page puts it beside the buttons (the cast's first three) */
+static void starring(char *out, size_t cap) {
+  out[0] = 0;
+  const cJSON *x = D.meta ? cJSON_GetObjectItem(D.meta, "cast") : NULL, *e;
+  char nm[3][128];
+  int n = 0;
+  if (cJSON_IsArray(x))
+    cJSON_ArrayForEach(e, x) {
+      if (n < 3 && cJSON_IsString(e) && *e->valuestring)
+        snprintf(nm[n++], 128, "%s", e->valuestring);
+    }
+  else if (cJSON_IsString(x)) {
+    char buf[512], *sv;
+    snprintf(buf, sizeof buf, "%s", x->valuestring);
+    for (char *t = strtok_r(buf, ",", &sv); t && n < 3; t = strtok_r(NULL, ",", &sv)) {
+      while (*t == ' ')
+        t++;
+      if (*t)
+        snprintf(nm[n++], 128, "%s", t);
+    }
+  }
+  if (!n)
+    return;
+  const char *and_ = T("and");
+  if (n == 1)
+    snprintf(out, cap, "%s", nm[0]);
+  else if (n == 2)
+    snprintf(out, cap, "%s %s %s", nm[0], and_, nm[1]);
+  else
+    snprintf(out, cap, "%s, %s %s %s", nm[0], nm[1], and_, nm[2]);
+}
 static void ppl_build(void) {
   int keep = D.pIdx;
   char old[MAXPPL][128];
@@ -937,14 +973,14 @@ static float desc_h_now(void) {
   const char *d = desc_text();
   if (!*d)
     return 0;
-  float h = text_wrap_count(d, (SB_W - 96) * 0.68f, 3, 28, 400, 0) * DESC_LH;
-  return h > 122 ? 122 : h;
+  float h = text_wrap_count(d, (SB_W - 96) * DESC_W, 4, 22, 400, 0) * DESC_LH;
+  return h > 4 * DESC_LH ? 4 * DESC_LH : h;
 }
 static float names_h_now(void) {
   for (int i = 0; i < D.nppl; i++)
-    if (text_wrap_count(D.ppl[i].name, 140, 2, 24, 600, 0) > 1)
-      return 58;
-  return D.nppl ? 29 : 0;
+    if (text_wrap_count(D.ppl[i].name, FCOL, 2, 21, 600, 0) > 1)
+      return 52;
+  return D.nppl ? 26 : 0;
 }
 
 /* ---- what the page draws, made once: again when the details, the library, the language or the minute move ---- */
@@ -991,7 +1027,7 @@ static void dc_check(void) {
   DC.mn = DC.mnNow;
   for (int k = 0; k < NB_KIND; k++) {
     btn_label_now(k, DC.btnLbl[k], sizeof DC.btnLbl[k], &DC.btnIcon[k]);
-    DC.btnW[k] = text_width(DC.btnLbl[k], 26, 600, 0);
+    DC.btnW[k] = text_width(DC.btnLbl[k], 22, 600, 0);
   }
   DC.wNow = watched_now();
   {
@@ -1060,8 +1096,8 @@ static void dc_check(void) {
     }
     const char *ln = js_str(D.meta, "locName", ""),
                *ll = js_str(D.meta, "locLogo", ""); /* a translated name beside an English logo */
-    meta_prep(&DC.mp[0], ml, gen, NULL, 27);
-    meta_prep(&DC.mp[1], ml, gen, *ln && !*ll ? ln : NULL, 27);
+    meta_prep(&DC.mp[0], ml, gen, NULL, 22);
+    meta_prep(&DC.mp[1], ml, gen, *ln && !*ll ? ln : NULL, 22);
   }
   for (int i = 0; i < D.nseasons; i++) {
     char *lbl = DC.sLbl[i];
@@ -1180,16 +1216,16 @@ static const EpRec *ep_rec(int i) {
   return &DC.ep[i];
 }
 static float ppl_h(void) {
-  return 124 + 12 + names_h();
+  return FACE + 10 + names_h();
 }
 static float more_h(void) {
   float dh = desc_h();
-  return 20 + (dh ? 22 + dh : 0) + (D.nppl ? 16 + ppl_h() : 0);
+  return 20 + (dh ? 22 + dh : 0); /* (this build: the cast in words beside the buttons, no faces) */
 } /* dMore: the synopsis, then the faces */
 /* the faces' bottom margin (or the empty credits' top one) sits below the block, outside what the lower block slides
  * over */
 static float more_after(void) {
-  return D.nppl ? 8 : 16;
+  return 16;
 }
 
 /* ---- the page ---- */
@@ -1395,7 +1431,15 @@ static void rating_ahead(const Rating *r, void *ud) {
   (void)r;
   (void)ud;
 } /* (kept by the rating module for when the film starts) */
+static int detailSlide, slideDir; /* this build: the page came from its neighbour (-1 / 1): it slides in from there */
+static Timer1 slideT;
 static void enter(const void *pp) {
+  slideDir = detailSlide;
+  detailSlide = 0;
+  if (slideDir)
+    timer_start(&slideT, 0.42f);
+  else
+    slideT.on = 0;
   if (pp)
     D.p = *(const DetailParams *)pp;
   if (!strncmp(D.p.it.id, "tt", 2)) {
@@ -1591,12 +1635,26 @@ int detail_page_btn_key(int k) {
 static int key_in(int k) {
   if (D.zone == 0) {
     int b0 = D.btnIdx;
+    if ((k == K_LEFT && D.btnIdx == 0) || (k == K_RIGHT && D.btnIdx + 1 >= D.nbtn)) {
+      /* this build: past the row's end, as Apple TV+'s page: the neighbouring title of the row it came from */
+      int dir = (k == K_RIGHT) != (app_rtl() != 0) ? 1 : -1;
+      Item nb;
+      if (board_neighbor(app_back_top(), dir, &nb)) {
+        DetailParams np;
+        memset(&np, 0, sizeof np);
+        np.it = nb;
+        detailSlide = dir;
+        leave(); /* (the same screen again: app_go leaves only another) */
+        app_go(SCR_DETAIL, &np, 1);
+        return 1;
+      }
+    }
     if (k == K_RIGHT)
       D.btnIdx = D.btnIdx + 1 < D.nbtn ? D.btnIdx + 1 : D.btnIdx;
     else if (k == K_LEFT)
       D.btnIdx = D.btnIdx > 0 ? D.btnIdx - 1 : 0;
     else if (k == K_UP) {
-      if (D.nppl) {
+      if (D.nppl && 0) {
         D.zone = 3;
         D.pRingEnter = 1;
         timer_start(&D.pRingPop, 0.2f);
@@ -2055,21 +2113,21 @@ static void draw_btns(float lx, int rtl) {
       if (b->kind == B_EYE && revpanel_page_episode(&ep))
         eyeOn = lib_is_marked_watched(&ep);
     }
-    uint32_t base = b->kind == B_PLAY ? acc_a(0.55f) : (b->kind == B_EYE && eyeOn) ? acc_a(0.4f) : WHITE_A(46);
+    uint32_t base = (b->kind == B_EYE && eyeOn) ? WHITE_A(80) : WHITE_A(38); /* (this build: quiet glass, no colour) */
     if (b->fb.v < 0.999f)
       gfx_circle(x + BD / 2 + fo, BD / 2 + fy, BD / 2,
                  col_alpha(base, 1 - b->fb.v)); /* its own glass; the pill shows through once focused */
     uint32_t fg = b->f ? ACC_FG : WHITE_A(255);
-    icon_draw(icon, rtl ? x + BD - 21 - 34 + fo : x + 21 + fo, 21 + fy, 34, fg);
+    icon_draw(icon, rtl ? x + BD - 18 - 26 + fo : x + 18 + fo, (BD - 26) / 2 + fy, 26, fg);
     if (b->la.v > 0.001f) {
       float hk = b->kind == B_PLAY ? D.lblA.v : 0;
       gfx_opacity_push(b->la.v * (1 - hk));
-      text_draw(lbl, rtl ? x + BD - 66 + fo : x + 66 + fo, (BD - text_line_height(26)) / 2 + fy, 26, 600, fg, 0, 0,
+      text_draw(lbl, rtl ? x + BD - 54 + fo : x + 54 + fo, (BD - text_line_height(22)) / 2 + fy, 22, 600, fg, 0, 0,
                 rtl ? ALIGN_RIGHT : ALIGN_LEFT);
       gfx_opacity_pop();
       if (hk > 0.001f) {
         gfx_opacity_push(b->la.v * hk);
-        text_draw(T(HOLD_STREAMS), rtl ? x + BD - 66 + fo : x + 66 + fo, (BD - text_line_height(26)) / 2 + fy, 26, 600,
+        text_draw(T(HOLD_STREAMS), rtl ? x + BD - 54 + fo : x + 54 + fo, (BD - text_line_height(22)) / 2 + fy, 22, 600,
                   fg, 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
         gfx_opacity_pop();
       }
@@ -2261,34 +2319,68 @@ static void ep_hint(float x, float y, int rtl) {
 }
 /* a face that is still on its way: the app's waiting look, round */
 static void face_wait(float cx, float cy) {
-  ph_circle(cx, cy, 62);
+  ph_circle(cx, cy, FACE / 2);
 }
 /* no photo anywhere: a quiet silhouette */
 static void face_none(float x, float y) {
-  gfx_circle(x + 62, y + 62, 62, RGB(0x24, 0x21, 0x2e));
-  gfx_circle(x + 62, y + 48, 21, WHITE_A(41));
-  gfx_clip_push(x, y, 124, 112);
-  gfx_rrect(x + 22, y + 78, 80, 70, 40, WHITE_A(41));
+  float k = FACE / 124.0f; /* (drawn for 124 px, scaled to the face) */
+  gfx_circle(x + 62 * k, y + 62 * k, 62 * k, RGB(0x24, 0x21, 0x2e));
+  gfx_circle(x + 62 * k, y + 48 * k, 21 * k, WHITE_A(41));
+  gfx_clip_push(x, y, FACE, 112 * k);
+  gfx_rrect(x + 22 * k, y + 78 * k, 80 * k, 70 * k, 40 * k, WHITE_A(41));
   gfx_clip_pop();
 }
 static float OUTK; /* Back: how far the page is through leaving (0 while it is the page) */
+static void draw_page(void);
 static void draw(void) {
+  float k = 1;
+  if (slideT.on) {
+    timer_tick(&slideT, app_dt());
+    k = ease_apply(EASE_ROW, timer_x(&slideT));
+  }
+  if (k < 1) { /* the neighbour's page slides in from the side it came from */
+    gfx_opacity_push(0.15f + 0.85f * k);
+    gfx_offset_push(slideDir * 140 * (1 - k), 0);
+  }
+  draw_page();
+  if (k < 1) {
+    gfx_offset_pop();
+    gfx_opacity_pop();
+  }
+}
+static void draw_page(void) {
   int rtl = app_rtl();
   float X0 = 48, X1 = SB_W - 48, W = X1 - X0;
   int al = rtl ? ALIGN_RIGHT : ALIGN_LEFT;
   float lx = rtl ? X1 : X0;
-  float y = 100;
+  static float headH = 520; /* this build: the block anchored low, as Apple TV+'s (its height from the last frame) */
+  float y = (is_series() ? SB_H - 330 : SB_H - 92) - headH;
+  if (y < 100)
+    y = 100;
+  float y0 = y;
   double now = app_now();
   float PK = revpanel_page_k(), pbY = 0;
   if (PK > 0.001f) {
     gfx_opacity_push(1 - PK);
     gfx_offset_push(0, -220 * PK);
   } /* the reviews rising: the page goes up and away, its buttons stay */
+  /* this build: the title's trailer, full screen behind the page once you rest on it (btrailer.c plays it) */
+  btr_card_rect(0, 0, SB_W, SB_H);
+  {
+    float va = btr_card_alpha();
+    if (va > 0.001f)
+      gfx_hole(0, 0, SB_W, SB_H, 0, va);
+  }
+  /* the words' side of the backdrop darkened, as Netflix's and Stremio's pages: the text reads on any picture */
+  gfx_rrect_h(0, 0, SB_W * 0.62f, SB_H, 0, col_alpha(PAGE, 0.62f), col_alpha(PAGE, 0));
+  gfx_rrect_v(0, SB_H * 0.30f, SB_W, SB_H * 0.70f, 0, col_alpha(PAGE, 0), col_alpha(PAGE, 0.9f)); /* (Apple TV+'s: the
+                                                                                                    words sit low, the
+                                                                                                    picture above) */
   int pageHits = hit_count(); /* (what the page under the reviews registers is dropped once they rise: only the panel
                                  and the buttons at the top are clicked) */
   /* the cover: nothing in its place while it loads, then it fades in (one already in memory is simply there) */
   dc_check();
-  if (D.posterA.v > 0.001f) {
+  if (D.posterA.v > 0.001f && 0) { /* this build: no cover beside the backdrop */
     const char *src = DC.cover;
     GLuint t = src && *src ? img_get_shaped(src, 330, 495, 16, DC.coverFit) : 0;
     if (ph_hold())
@@ -2349,9 +2441,9 @@ static void draw(void) {
         if (now - D.openAt > 0.05)
           timer_start(&D.logoIn, 0.3f);
       } /* a logo that came late fades in */
-      float w = 520, h = w / asp;
-      if (h > 175) {
-        h = 175;
+      float w = 440, h = w / asp;
+      if (h > 140) {
+        h = 140;
         w = h * asp;
       }
       float la = D.logoIn.on ? 1 - powf(1 - timer_x(&D.logoIn), 3) : 1;
@@ -2383,18 +2475,18 @@ static void draw(void) {
   }
   y += 22;
   meta_draw_p(&DC.mp[drewLogo ? 1 : 0], lx, y, WHITE_A(230), al);
-  y += text_line_height(27);
+  y += text_line_height(22);
   /* the facts: the awards in gold, the country */
   if (D.nfacts) {
     y += 12;
-    float fx = lx, fy = y, flh = text_line_height(24);
+    float fx = lx, fy = y, flh = text_line_height(20);
     for (int i = 0; i < 2; i++) {
       if (!D.facts[i][0])
         continue;
       uint32_t c = i == 0 ? RGB(0xf5, 0xc5, 0x18) : WHITE_A(204);
-      float iw = 24 + 8;
-      icon_draw(i == 0 ? "d_award" : "d_country", rtl ? fx - 24 : fx, fy + flh / 2 - 12, 24, i == 0 ? c : WHITE_A(166));
-      float tw = text_draw(D.facts[i], rtl ? fx - iw : fx + iw, fy, 24, i == 0 ? 600 : 500, c, 0, 0, al);
+      float iw = 20 + 8;
+      icon_draw(i == 0 ? "d_award" : "d_country", rtl ? fx - 20 : fx, fy + flh / 2 - 10, 20, i == 0 ? c : WHITE_A(166));
+      float tw = text_draw(D.facts[i], rtl ? fx - iw : fx + iw, fy, 20, i == 0 ? 600 : 500, c, 0, 0, al);
       fx += (rtl ? -1 : 1) * (iw + tw + 30);
     }
     y += flh;
@@ -2409,11 +2501,11 @@ static void draw(void) {
     const char *desc = DC.desc;
     float dh = DC.descH;
     if (*desc) {
-      text_draw_wrapped(desc, lx, yy + 22 + (DESC_LH - text_line_height(28)) / 2, W * 0.68f, 3, 28, 400, WHITE_A(219),
+      text_draw_wrapped(desc, lx, yy + 22 + (DESC_LH - text_line_height(22)) / 2, W * DESC_W, 4, 22, 400, WHITE_A(225),
                         0, al, DESC_LH);
       yy += 22 + dh;
     }
-    if (D.nppl) {
+    if (D.nppl && 0) { /* this build: no faces (the cast is a line of words by the buttons) */
       float py = yy + 16;
       D.pplY = py + D.moreY.v;
       float rk = D.pRingPop.on ? ring_pop_k(timer_x(&D.pRingPop)) : 1;
@@ -2433,7 +2525,7 @@ static void draw(void) {
       } /* one quick sweep from the side, 35 ms apart */
       /* in passes (the placeholders, the faces, the names, the ring): each pass is one batch */
       float nx = nudge_x(&D.nudge), ny = nudge_y(&D.nudge);
-#define PX(i) ((rtl ? lx - (i) * PP_STEP - 140 : lx + (i) * PP_STEP) + (rtl ? 1 : -1) * 36 * (1 - FK[i]))
+#define PX(i) ((rtl ? lx - (i) * PP_STEP - FCOL : lx + (i) * PP_STEP) + (rtl ? 1 : -1) * 36 * (1 - FK[i]))
 #define NX(i) (D.zone == 3 && (i) == D.pIdx ? nx : 0)
 #define NY(i) (D.zone == 3 && (i) == D.pIdx ? ny : 0)
       /* each face: its placeholder or photo, grown a little and lit with the focus (one state per face), then its name
@@ -2445,32 +2537,32 @@ static void draw(void) {
           if ((i == pf) != pass)
             continue;
           Person *p = &D.ppl[i];
-          float fx = PX(i) + 8 + NX(i), fy = py + NY(i);
+          float fx = PX(i) + (FCOL - FACE) / 2 + NX(i), fy = py + NY(i);
           unsigned long long lk = lift_key(D.ppl, i);
           if (FK[i] < 0.999f)
             gfx_opacity_push(FK[i]);
-          lift_begin(lk, pass, 0, fx, fy, 124, 124, 62);
-          int failed = p->img[0] && img_shaped_failed(p->img, 124, 124, 62, 2);
-          GLuint t = p->img[0] && !failed ? img_get_shaped(p->img, 124, 124, 62, 2) : 0;
+          lift_begin(lk, pass, 0, fx, fy, FACE, FACE, FACE / 2);
+          int failed = p->img[0] && img_shaped_failed(p->img, (int)FACE, (int)FACE, (int)FACE / 2, 2);
+          GLuint t = p->img[0] && !failed ? img_get_shaped(p->img, (int)FACE, (int)FACE, (int)FACE / 2, 2) : 0;
           if (p->settled && (!p->img[0] || failed))
             face_none(fx, fy);
           else if (p->a.v < 0.999f || !t || ph_hold())
-            face_wait(fx + 62, fy + 62);
+            face_wait(fx + FACE / 2, fy + FACE / 2);
           if (t && !ph_hold()) {
             if (!p->a.on && p->a.to < 1)
               tween_to(&p->a, 1, 0.3f, EASE_IN_OUT); /* the photo fades in */
-            gfx_image(t, fx, fy, 124, 124, 0, WHITE_A((int)(255 * p->a.v)), 0, 0, 1, 1);
+            gfx_image(t, fx, fy, FACE, FACE, 0, WHITE_A((int)(255 * p->a.v)), 0, 0, 1, 1);
           }
-          lift_end(lk, fx, fy, 124, 124, 62);
+          lift_end(lk, fx, fy, FACE, FACE, FACE / 2);
           if (FK[i] < 0.999f)
             gfx_opacity_pop();
           if (D.col < 1)
-            hit_add(PX(i), py, 140, 124 + 12 + 58, ppl_focus, NULL, i, 0);
+            hit_add(PX(i), py, FCOL, FACE + 10 + 52, ppl_focus, NULL, i, 0);
         }
       for (int i = 0; i < D.nppl; i++) {
         float ny_ = 0;
-        text_draw_wrapped(D.ppl[i].name, PX(i) + 70 + NX(i), py + 124 + 12 + NY(i) + ny_, 140, 2, 24, 600,
-                          i == pf ? WHITE_A((int)(255 * FK[i])) : WHITE_A((int)(219 * FK[i])), 0, ALIGN_CENTER, 29);
+        text_draw_wrapped(D.ppl[i].name, PX(i) + FCOL / 2 + NX(i), py + FACE + 10 + NY(i) + ny_, FCOL, 2, 21, 600,
+                          i == pf ? WHITE_A((int)(255 * FK[i])) : WHITE_A((int)(199 * FK[i])), 0, ALIGN_CENTER, 26);
       }
 
 #undef PX
@@ -2486,6 +2578,7 @@ static void draw(void) {
   }
   /* the lower block: buttons, seasons, episodes; it slides up over the synopsis */
   float ly = moreTop + more_h() + more_after() + 34 + D.lowerY.v;
+  headH = moreTop + more_h() + more_after() + 34 + BD - y0;
   D.btnsY0 = ly;
   gfx_offset_push(0, ly);
   pbY = ly + D.btnsY.v - 220 * PK;
@@ -2493,6 +2586,18 @@ static void draw(void) {
     gfx_opacity_push(D.btnsA.v);
     gfx_offset_push(0, D.btnsY.v);
     draw_btns(lx, rtl);
+    {
+      char who[420];
+      starring(who, sizeof who);
+      if (who[0]) { /* the cast in words, at the other edge, level with the buttons */
+        const char *lab = T("Starring");
+        float cw = 460, lh = 28, tx = rtl ? X0 : X1;
+        int nl = text_wrap_count(who, cw, 2, 21, 600, 0);
+        float ty = (BD - (lh + nl * lh)) / 2;
+        text_draw(lab, tx, ty, 21, 500, WHITE_A(150), 0, 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT);
+        text_draw_wrapped(who, tx, ty + lh, cw, 2, 21, 600, WHITE_A(225), 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT, lh);
+      }
+    }
     gfx_offset_pop();
     gfx_opacity_pop();
   } /* (risen from an episode: the row also in its place, coming back with the page) */
@@ -2644,9 +2749,9 @@ static int origin(float *x, float *y) {
   int rtl = app_rtl();
   float lx = rtl ? SB_W - 48 : 48;
   if (D.zone == 3 && D.pIdx < D.nppl) {
-    float cx = rtl ? lx - D.pIdx * PP_STEP - 140 : lx + D.pIdx * PP_STEP;
-    *x = cx + 70;
-    *y = D.pplY + 62;
+    float cx = rtl ? lx - D.pIdx * PP_STEP - FCOL : lx + D.pIdx * PP_STEP;
+    *x = cx + FCOL / 2;
+    *y = D.pplY + FACE / 2;
     return 1;
   }
   if (D.zone == 0 && D.btnIdx < D.nbtn) {
@@ -2696,6 +2801,13 @@ static int menu_streams(void) {
     return 1;
   }
   return 0;
+}
+const Item *detail_title_item(void) { /* the title itself, for its trailer behind the page */
+  static Item it;
+  if (!D.p.it.id[0])
+    return NULL;
+  it = meta_item();
+  return it.id[0] ? &it : NULL;
 }
 static const Item *focused_menu(void) {
   return best_on() && D.zone == 2 ? NULL : focused();

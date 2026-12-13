@@ -2886,10 +2886,11 @@ void welcome_tick(void) {
     return;
   }
 #endif
-  if (form_touch()) {
+  if (form_touch() || (!W.open && !env_on("SB_GUIDE") && !env_on("SB_WHATSNEW"))) {
     W.checked = 1;
     return;
-  } /* a phone: the TV's tour and news pages are not for it (yet) */
+  } /* a phone: the TV's tour and news pages are not for it (yet). This build: neither opens by itself, on any device
+       (Settings > About still shows them on request) */
   if (W.open || (!W.checked && is_due())) {
     int r = preload();
     static double since;
@@ -2912,7 +2913,7 @@ void welcome_tick(void) {
     open_guide(0);
 }
 void welcome_open_now(void) {
-  if (form_touch()) {
+  if (1) { /* this build: no tour and no news pages after signing in (Settings > About still has them) */
     W.checked = 1;
     return;
   }

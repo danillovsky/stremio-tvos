@@ -58,4 +58,5 @@ int board_ph_waiting(int kind); /* Live TV has no row to show yet, but its catal
 void board_ph_seen(int kind, int row, int col); /* the furthest card of a row drawn so far */
 void board_ph_near_end(int kind, int row, int col);
 void board_ph_open(int kind, int row, int col);
+int board_neighbor(int scr, int dir, Item *out); /* this build: the title page's left / right */
 #endif

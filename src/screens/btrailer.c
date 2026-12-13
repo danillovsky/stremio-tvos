@@ -5,6 +5,7 @@
 #include "core/app.h"
 #include "screens/cwmenu.h"
 #include <stdlib.h>
+#include <string.h>
 #include "core/store.h"
 #include "core/bgtrailer.h"
 #include "core/trailer.h"
@@ -120,6 +121,7 @@ static void h_unload(void *ud) {
   B.own = 0;
   B.live = 0;
 }
+const Item *detail_title_item(void);
 void btr_init(void) {
   static BgtHooks h = { h_load, h_hide, h_unload, NULL };
   bgt_init(&h);
@@ -145,10 +147,15 @@ void btr_tick(float dt) {
     btr_release();
   } /* the player has the decoder now */
   const Item *f = NULL;
-  int cardScr = SCR == SCR_HOME || SCR == SCR_DISC || SCR == SCR_COL; /* where a card opens */
-  if (cardScr && !topNav.active && screens[SCR] && screens[SCR]->focused)
+  int boardScr = SCR == SCR_HOME || SCR == SCR_DISC || SCR == SCR_COL; /* where a card opens */
+  int pageScr = SCR == SCR_DETAIL && !strcmp(store_get("detailTrailer", "true"), "true"); /* this build: a title's
+                                                                                               page, full screen */
+  int cardScr = boardScr || pageScr;
+  if (boardScr && !topNav.active && screens[SCR] && screens[SCR]->focused)
     f = screens[SCR]->focused();
-  float ow = cardScr ? board_open_wait() : 0,
+  else if (pageScr)
+    f = detail_title_item();
+  float ow = boardScr ? board_open_wait() : 0,
         idle = app_trailer_idle() -
                ow; /* (a card set to wait longer: its clip, too, as if the key came that much later) */
   if (form_touch()) { /* a phone: only the card a long press opened plays, at once (no focus to rest on) */
@@ -169,9 +176,9 @@ void btr_tick(float dt) {
     board_spot_up(),
     pace_period() > 21.5
   };
-  v.next = cardScr ? board_next_item() : NULL;
-  v.hero = cardScr && board_on_billboard();
-  v.nnear = cardScr ? board_near_items(v.near, 10) : 0;
+  v.next = boardScr ? board_next_item() : NULL;
+  v.hero = pageScr || (boardScr && board_on_billboard());
+  v.nnear = boardScr ? board_near_items(v.near, 10) : 0;
   bgt_tick(&v);
 played:
   if (B.own && !player_open()) {

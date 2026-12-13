@@ -480,8 +480,12 @@ int text_init(const char *assetDir, float surfaceScale) {
   if (FT_Init_FreeType(&ft))
     return 0;
   sscale = surfaceScale;
-  snprintf(p, sizeof p, "%s/fonts/OnestVariable.ttf", assetDir);
+  snprintf(p, sizeof p, "%s/fonts/PlusJakartaSans.ttf", assetDir); /* Stremio's face (variable, 200 to 800) */
   fontLen[0] = read_file(p, &fontData[0]);
+  if (!fontLen[0]) {
+    snprintf(p, sizeof p, "%s/fonts/OnestVariable.ttf", assetDir);
+    fontLen[0] = read_file(p, &fontData[0]);
+  }
   snprintf(p, sizeof p, "%s/fonts/NotoSansArabic.ttf", assetDir);
   fontLen[1] = read_file(p, &fontData[1]);
   snprintf(p, sizeof p, "%s/fonts/AtkinsonHyperlegibleNext.ttf", assetDir);

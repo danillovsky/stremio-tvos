@@ -2987,7 +2987,7 @@ static void preview_about(float x, float y, float w) {
                                          : T("Up to date");
   float sh = 16 + text_line_height(26), bh = text_line_height(46) + 4 + text_line_height(28) + 14 + sh, hd = about_hd(),
         ty = y + 28 + hd / 2 - bh / 2, tx = rtl ? ix - 30 : ix + AB_ICO + 30;
-  text_draw("Origin", tx, ty, 46, 800, WHITE_A(255), -0.8f, 0, al);
+  text_draw("Stremio", tx, ty, 46, 800, WHITE_A(255), -0.8f, 0, al);
   ty += text_line_height(46) + 4;
   text_draw(T1("Version {v}", "v", update_current()[0] ? update_current() : "…"), tx, ty, 28, 500, WHITE_A(200), 0, 0,
             al);

@@ -44,6 +44,7 @@ typedef struct {
   int openStreams;
   int reopenStreams;
 } DetailParams;
+Scr app_back_top(void);
 
 extern Scr SCR;
 extern Screen *screens[SCR_N];
@@ -240,6 +241,8 @@ void app_quit(void);
 int app_quitting(void);
 
 /* the page colour */
-#define PAGE RGB(18, 18, 20)
+#define PAGE RGB(12, 11, 17) /* Stremio's background, primary */
+#define PAGE2 RGB(26, 23, 62) /* ... and secondary: the page is a gradient between them */
+void app_page_draw(void); /* the page's own Stremio gradient, under everything */
 #define UPD_DOT RGB(0xf2, 0xf2, 0xf2) /* an update waiting: a plain white dot, never a title's colour */
 #endif

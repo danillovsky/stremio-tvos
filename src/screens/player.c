@@ -6,6 +6,7 @@
 #define SB_WEBOS 0 /* target.h: 1 on LG webOS */
 #endif
 #include "screens/player.h"
+#define ATV_INK RGB(0x16, 0x16, 0x1a) /* a glyph or word on a lit (white) button, as the Apple TV's player */
 #include "screens/board.h"
 #include "screens/streams.h"
 #include "core/app.h"
@@ -93,16 +94,17 @@ static OsdGeom osd_geom(void) {
     g.tw = g.pw - 2 * (pad + tw0 + 16);
     return g;
   }
-  g.tsz = 25;
+  g.tsz = 24;
   g.bx = 72;
-  g.barL = text_line_height(25);
-  g.rowH = 94;
-  g.rowTop = H - 54 - 94;
-  g.barTop = g.rowTop - 30 - g.barL;
+  g.barL = text_line_height(24);
+  g.rowH = 70; /* (small buttons, as tvOS's) */
+  g.rowTop = H - 54 - 70;
+  g.barTop = g.rowTop - 46 - g.barL; /* (room for the times under the bar) */
   g.timeL = g.bx;
   g.timeR = W - g.bx;
-  g.tx = g.bx + 132 + 20;
-  g.tw = W - 2 * g.bx - 2 * (132 + 20);
+  g.tx = g.bx; /* tvOS's bar: edge to edge, its times under it at either end */
+  g.tw = W - 2 * g.bx;
+  g.tsz = 20;
   return g;
 }
 
@@ -1148,6 +1150,43 @@ static void say_resume(void) {
 static const char *want_sub(void) {
   return store_get("subsLang", "eng");
 }
+static int audio_native_current(void);
+static void subs_off(void);
+static int ccForce; /* the CC button asked for them: even over a dubbed film */
+/* this build: the film already speaks your subtitle language (dubbed): no subtitles by themselves; in another language
+   they come on, in yours, and are synced (Settings > Subtitles > Sync subtitles automatically) */
+static int dub_in_my_lang(int *known) {
+  VidTrack ts[AUDIO_MAX];
+  int n = video_audio_tracks(ts, AUDIO_MAX), cur = audio_native_current();
+  *known = 0;
+  if (n <= 0 || cur < 0)
+    return 0;
+  const VidTrack *t = NULL;
+  for (int i = 0; i < n; i++)
+    if (ts[i].idx == cur)
+      t = &ts[i];
+  if (!t && cur < n)
+    t = &ts[cur];
+  if (!t || !t->lang[0])
+    return 0;
+  *known = 1;
+  const char *w = want_sub(), *fb = subs_lang_fallback(w);
+  return subs_lang_match(t->lang, w) || (fb && subs_lang_match(t->lang, fb));
+}
+static void dub_tick(void) { /* once a film's audio is known: dubbed in your language, the subtitles picked by
+                                themselves go off */
+  static char done[SB_URL_MAX];
+  if (!P.open || P.isTrailer || !strcmp(done, P.url))
+    return;
+  int known, dub = dub_in_my_lang(&known);
+  if (!known)
+    return;
+  snprintf(done, sizeof done, "%s", P.url);
+  if (dub && (P.subMode == SUB_AUTO_PICKED || P.subMode == SUB_INTERIM) && strcmp(P.curSub, "off")) {
+    fprintf(stderr, "[subs] the audio is already in your language: subtitles off\n");
+    subs_off();
+  }
+}
 /* Settings > Subtitles > "Subtitles shown": All lists every language; "My languages" lists the languages this viewer
    reads: the subtitle language, the audio language (when it is picked by itself) and the app's own. A track with no
    language is always listed, and so is the one that is playing (tray_data keeps its row). With none of the three set,
@@ -1578,6 +1617,12 @@ static void auto_sub(void) {
   const char *want = want_sub();
   if (!*want)
     return;
+  int known;
+  if (!ccForce && dub_in_my_lang(&known)) { /* dubbed in your language: none by themselves */
+    P.subMode = SUB_MANUAL;
+    fprintf(stderr, "[subs] auto: the audio is already in your language, no subtitles\n");
+    return;
+  }
   /* "Subtitles in the file first": the file's own track in the language wins over the preferred add-on's */
   int fileFirst = P.adxUsePreference && !strcmp(store_get("subsFileFirst", "false"), "true");
   for (const char *w = want; w; w = w == want ? subs_lang_fallback(want) : NULL) {
@@ -1647,7 +1692,28 @@ static void on_tr_cues(Cue *cues, int n, void *ud) {
     toast(T("Couldn’t load these subtitles"), 3000, NULL);
 }
 /* one press on (the language the viewer reads, else the first), one press off */
+static void open_tray(int kind);
+static void film_cc_toggle(void) {
+  if (strcmp(P.curSub, "off")) {
+    subs_off();
+    toast(T("Subtitles: Off"), 1800, NULL);
+    return;
+  }
+  if (!*want_sub()) { /* no subtitle language chosen: the list, to choose one */
+    open_tray(4);
+    return;
+  }
+  P.subMode = SUB_SEARCH; /* back on: the best one in your language, as when the film started */
+  ccForce = 1;
+  auto_sub();
+  ccForce = 0;
+  toast(strcmp(P.curSub, "off") ? T("Subtitles: On") : T("No subtitles in your language yet"), 1800, NULL);
+}
 static void cc_toggle(void) {
+  if (!P.isTrailer) {
+    film_cc_toggle();
+    return;
+  }
   if (!trSubsN)
     return;
   if (strcmp(P.curSub, "off")) {
@@ -3548,8 +3614,10 @@ static void build_btns(void) {
     if (trSubsN)
       B("cc", "p_subs", T("Subtitles"), 0);
   } /* a trailer's captions: one press on, one off */
-  else
-    B("subs", "p_subs", T("Subtitles"), 0);
+  else {
+    B("cc", "p_subs", T("Subtitles"), 0); /* this build: one press on, one off, as tvOS's; the list beside it */
+    B("subs", "nav_set", T("Subtitle options"), 0);
+  }
   if (!P.isTrailer)
     B("aud", "p_aud", T("Audio"), 0);
   const char *am = !strcmp(P.aspect, "fill") ? "Fill the screen" : !strcmp(P.aspect, "zoom") ? "Zoom" : "Original";
@@ -3564,8 +3632,8 @@ static void build_btns(void) {
         P.bIdx = k;
   const OsdGeom og = osd_geom();
   for (int k = 0; k < i; k++) {
-    P.btns[k].lw = P.btns[k].lb[0] && !MAC_UI ? text_width(P.btns[k].lb, 24, 700, 0) + 22 : 0;
-    P.btns[k].w = MAC_UI ? (P.btns[k].big ? 64 : 52) : P.btns[k].big ? 94 : 78;
+    P.btns[k].lw = P.btns[k].lb[0] && !MAC_UI ? text_width(P.btns[k].lb, 20, 600, 0) + 22 : 0;
+    P.btns[k].w = MAC_UI ? (P.btns[k].big ? 64 : 52) : P.btns[k].big ? 64 : 54; /* (the TV: small, as tvOS's own) */
   }
   /* where they sit before any slides aside (76 / 92 plus a 1 px edge): the left group from the left, the right group
    * from the right */
@@ -3575,14 +3643,14 @@ static void build_btns(void) {
       x += MAC_UI ? 4 : 8;
     P.btns[k].x0 = x;
     P.btns[k].y = og.rowTop + (og.rowH - P.btns[k].w) / 2;
-    x += P.btns[k].w + (P.btns[k].big ? (MAC_UI ? 10 : 20) : 0);
+    x += P.btns[k].w + (P.btns[k].big ? (MAC_UI ? 10 : 12) : 0);
   }
   x = og.timeR;
   for (int k = i - 1; k >= P.nL; k--) {
     x -= P.btns[k].w;
     P.btns[k].x0 = x;
-    P.btns[k].y = MAC_UI ? og.rowTop + (og.rowH - P.btns[k].w) / 2 : SB_H - 54 - 94 + 8;
-    x -= MAC_UI ? 8 : 18;
+    P.btns[k].y = og.rowTop + (og.rowH - P.btns[k].w) / 2;
+    x -= MAC_UI ? 8 : 12;
   }
   for (int k = 0; k < i; k++) {
     P.btns[k].x = P.btns[k].x0 + P.btns[k].dx.v;
@@ -7247,7 +7315,8 @@ static void info_update(void) {
     if (!kept && same) {
       int b = P.chip[i].bold;
       snprintf(P.chip[i].old, sizeof P.chip[i].old, "%s", P.chip[i].t);
-      P.chip[i].oldW = text_width(P.chip[i].old, 24, b ? 800 : 600, b ? 0.5f : 0);
+      P.chip[i].oldW = MAC_UI ? text_width(P.chip[i].old, 24, b ? 800 : 600, b ? 0.5f : 0)
+                                : text_width(P.chip[i].old, 18, 700, 0.4f);
       P.chip[i].xAt = now;
       snprintf(P.chip[i].t, sizeof P.chip[i].t, "%s", nw[i].t);
     } else if (!kept) {
@@ -7360,6 +7429,8 @@ static void on_age(const Rating *r, void *ud) {
   pg_decide();
 }
 static void pg_ask(void) {
+  if (1) /* this build: no age and content notice over the film as it starts */
+    return;
   if (P.pg.asked || P.isTrailer || strncmp(P.id, "tt", 2))
     return;
   P.pg.asked = 1;
@@ -7497,20 +7568,20 @@ static void foc_update(void) {
       dx = -lw;
     mo_to(&P.btns[k].dx, dx, .32f, C_OUT, 0);
   }
-  float x = P.btns[fi].x0 + (fi >= P.nL ? -lw : 0), y = P.btns[fi].y, sz = P.btns[fi].w / 76;
+  float x = P.btns[fi].x0 + (fi >= P.nL ? -lw : 0), y = P.btns[fi].y;
   float fd = P.focSeen && fabsf(x - P.focX.to) > 260
                  ? .42f
                  : .32f; /* across the gap between the two groups: the same glide, a little longer (never a jump) */
   if (!P.focSeen) {
     mo_set(&P.focX, x);
     mo_set(&P.focY, y);
-    mo_set(&P.focW, (76 + lw) * sz);
-    mo_set(&P.focH, 76 * sz);
+    mo_set(&P.focW, P.btns[fi].w + lw);
+    mo_set(&P.focH, P.btns[fi].w);
   } else {
     mo_to(&P.focX, x, fd, C_OUT, 0);
     mo_to(&P.focY, y, fd, C_OUT, 0);
-    mo_to(&P.focW, (76 + lw) * sz, fd, C_OUT, 0);
-    mo_to(&P.focH, 76 * sz, fd, C_OUT, 0);
+    mo_to(&P.focW, P.btns[fi].w + lw, fd, C_OUT, 0);
+    mo_to(&P.focH, P.btns[fi].w, fd, C_OUT, 0);
   }
   P.focSeen = 1;
   mo_to(&P.focA, show ? 1 : 0, .18f, C_EASE, 0);
@@ -7741,6 +7812,7 @@ void player_tick(float dt) {
     auto_sub();
   }
   sub_check();
+  dub_tick();
   ass_sync();
   sk_tick();
   loc_apply();
@@ -8696,7 +8768,8 @@ static void draw_osd(void) {
     float fsR =
         app_fs_button(W - 38, 46 + text_line_height(38) /
                                        2); /* (Windows: the fullscreen button in the corner, the clock left of it) */
-    app_clock_draw(W - 64 - fsR, 46, 1);
+    if (MAC_UI)
+      app_clock_draw(W - 64 - fsR, 46, 1); /* (the TV: the end time alone, no clock in glass) */
     double d = dur();
     if (d > 0) {
       time_t t = time(NULL) + (time_t)(d - video_time());
@@ -8713,7 +8786,8 @@ static void draw_osd(void) {
         snprintf(s, sizeof s, "%s", T1("Ends at {t}", "t", e));
         text_upper(s, sizeof s);
       }
-      txt_sh(s, W - 64 - fsR, 46 + text_line_height(38) / 2 + 38 + 14, 20, 600, WHITE_A(178), 1.6f, 0, ALIGN_RIGHT,
+      txt_sh(s, W - 64 - fsR, MAC_UI ? 46 + text_line_height(38) / 2 + 38 + 14 : 56, 22, 600, WHITE_A(178), 2.4f, 0,
+             ALIGN_RIGHT,
              128);
     } /* a quiet line just under the clock's glass, in line with the time */
     gfx_offset_pop();
@@ -8757,7 +8831,7 @@ static void draw_osd(void) {
       y = seTop - 18;
     }
     float lw, lh;
-    GLuint t = logo_fit(560, 170, &lw, &lh);
+    GLuint t = logo_fit(420, 120, &lw, &lh);
     int nm = name_shown(t), nl = 0;
     static TMemo nmW;
     if (nm) {
@@ -8768,7 +8842,7 @@ static void draw_osd(void) {
     if (P.pzA.v > 0.001f) {
       static UMemo pzU;
       const char *pz = um_upper(&pzU, T("Paused"));
-      text_draw(pz, bx, lgTop - 40, 24, 700, WHITE_A((int)(199 * P.pzA.v)), 6, 0, ALIGN_LEFT);
+      (void)pz; /* this build: no "Paused" word over the title (the Apple TV's player shows none) */
     }
 
     if (t) {
@@ -8783,78 +8857,84 @@ static void draw_osd(void) {
       if (P.isTrailer) {
         static UMemo tgU;
         const char *tg = um_upper(&tgU, trailer_name());
-        text_draw(tg, bx, seTop + (36 - text_line_height(22)) / 2, 22, 700, ACC2, 6, 0, ALIGN_LEFT);
+        text_draw(tg, bx, seTop + (36 - text_line_height(22)) / 2, 22, 600, ACC2, 2.4f, 0, ALIGN_LEFT);
       } else {
         char se[16];
         if (P.season >= 0)
           snprintf(se, sizeof se, "S%d:E%d", P.season, P.episode);
         else
           snprintf(se, sizeof se, "E%d", P.episode);
-        float w = txt_sh(se, bx, ty, 30, 800, WHITE_A(255), 0.5f, 0, ALIGN_LEFT, 153);
+        float w = txt_sh(se, bx, ty, 30, 700, WHITE_A(255), 0, 0, ALIGN_LEFT, 153);
         if (P.epTitle[0]) {
           gfx_circle(bx + w + 16 + 3.5f, seTop + 18, 3.5f, ACC2);
           txt_sh(P.epTitle, bx + w + 16 + 7 + 16, ty, 30, 700, WHITE_A(255), 0, 1000, ALIGN_LEFT, 153);
         }
       }
     }
-    if (P.nchip) {
-      float cx = bx, L24 = text_line_height(24);
+    if (P.nchip) { /* (the TV: small outlined badges, as Apple TV+'s 4K / Dolby / CC) */
+      int tv = !MAC_UI;
+      float CH = tv ? 30 : 46, CPX = tv ? 18 : 24, PAD = tv ? 10 : 20, ICS = tv ? 18 : 26;
+      float cx = bx, L24 = text_line_height(CPX), cyOff = tv ? 46 - 30 : 0;
       for (int i = 0; i < P.nchip; i++) {
         float k = kf(P.chip[i].at, .42f, C_OUT, P.chip[i].delay);
         if (P.chip[i].at && now_() - P.chip[i].at < P.chip[i].delay)
           k = 0; /* the entrance keeps its first frame through the delay */
         if (P.chip[i].sep) {
           cx += 4;
-          gfx_rect(cx, infTop + 6 + 8 * (1 - k), 2, 34, WHITE_A((int)(115 * k)));
+          gfx_rect(cx, infTop + (tv ? 18 : 6) + 8 * (1 - k), 2, tv ? 26 : 34, WHITE_A((int)(115 * k)));
           cx += 2 + 16;
           continue;
         }
         static TMemo chW[8];
-        int b = P.chip[i].bold;
-        float tw = tm_width(&chW[i], P.chip[i].t, 24, b ? 800 : 600, b ? 0.5f : 0), cy = infTop + 8 * (1 - k);
+        int b = 0; /* (one weight for every chip: P.chip[i].bold made the first one heavier) */
+        float tw = tm_width(&chW[i], P.chip[i].t, CPX, tv ? 700 : b ? 800 : 600, tv ? 0.4f : b ? 0.5f : 0), cy = infTop + cyOff + 8 * (1 - k);
         float xk = P.chip[i].xAt ? clampf((float)((now_() - P.chip[i].xAt) / 0.26), 0, 1) : 1;
         xk = 1 - (1 - xk) * (1 - xk) * (1 - xk);
         if (xk >= 1)
           P.chip[i].xAt = 0; /* its words changing */
         if (xk < 1)
           tw = P.chip[i].oldW + (tw - P.chip[i].oldW) * xk;
-        float w = 40 + tw + (P.chip[i].icon ? 36 : 0);
+        float w = 2 * PAD + tw + (P.chip[i].icon ? ICS + 8 : 0);
         if (k > 0.001f) {
           gfx_opacity_push(k);
-          gfx_rrect(cx, cy, w, 46, 23, RGBA(10, 12, 22, 140));
-          gfx_ring(cx, cy, w, 46, 23, 2, WHITE_A(56));
-          float tx = cx + 20, ty = cy + (46 - L24) / 2;
+          if (tv)
+            gfx_ring(cx, cy, w, CH, 6, 1.5f, WHITE_A(170));
+          else {
+            gfx_rrect(cx, cy, w, CH, 23, RGBA(10, 12, 22, 140));
+            gfx_ring(cx, cy, w, CH, 23, 2, WHITE_A(56));
+          }
+          float tx = cx + PAD, ty = cy + (CH - L24) / 2;
           if (P.chip[i].icon) {
-            icon_draw(P.chip[i].icon, tx, cy + 10, 26, WHITE_A(230));
-            tx += 36;
+            icon_draw(P.chip[i].icon, tx, cy + (CH - ICS) / 2, ICS, WHITE_A(230));
+            tx += ICS + 8;
           }
           if (xk < 1) {
-            gfx_clip_push(cx, cy, w, 46);
-            text_draw(P.chip[i].old, tx, ty - 6 * xk, 24, b ? 800 : 600, WHITE_A((int)(255 * (1 - xk))), b ? 0.5f : 0,
+            gfx_clip_push(cx, cy, w, CH);
+            text_draw(P.chip[i].old, tx, ty - 6 * xk, CPX, b ? 800 : 600, WHITE_A((int)(255 * (1 - xk))), b ? 0.5f : 0,
                       0, ALIGN_LEFT);
-            text_draw(P.chip[i].t, tx, ty + 6 * (1 - xk), 24, b ? 800 : 600, WHITE_A((int)(255 * xk)), b ? 0.5f : 0, 0,
+            text_draw(P.chip[i].t, tx, ty + 6 * (1 - xk), CPX, b ? 800 : 600, WHITE_A((int)(255 * xk)), b ? 0.5f : 0, 0,
                       ALIGN_LEFT);
             gfx_clip_pop();
           } else
-            text_draw(P.chip[i].t, tx, ty, 24, b ? 800 : 600, WHITE_A(255), b ? 0.5f : 0, 0, ALIGN_LEFT);
+            text_draw(P.chip[i].t, tx, ty, CPX, tv ? 700 : b ? 800 : 600, WHITE_A(tv ? 225 : 255), tv ? 0.4f : b ? 0.5f : 0, 0, ALIGN_LEFT);
           gfx_opacity_pop();
         }
-        cx += w + 12;
+        cx += w + (tv ? 8 : 12);
       }
     }
     if (hasMt) {
       float x = bx;
       int any = 0;
       static TMemo dotW;
-      float bw = tm_width(&dotW, "•", 25, 400, 0);
+      float bw = tm_width(&dotW, "•", 24, 400, 0);
       for (int i = 0; i < 3; i++) {
         if (!mt[i][0])
           continue;
         if (any) {
-          txt_sh("•", x + 14, mtTop, 25, 400, WHITE_A(128), 0, 0, ALIGN_LEFT, 128);
+          txt_sh("•", x + 14, mtTop, 24, 400, WHITE_A(128), 0, 0, ALIGN_LEFT, 128);
           x += 14 + bw + 14;
         }
-        x += txt_sh(mt[i], x, mtTop, 25, 500, WHITE_A(191), 0, 0, ALIGN_LEFT, 128);
+        x += txt_sh(mt[i], x, mtTop, 24, 500, WHITE_A(191), 0, 0, ALIGN_LEFT, 128);
         any = 1;
       }
     }
@@ -8889,8 +8969,9 @@ static void draw_osd(void) {
     int hov = MAC_UI && P.hvOn; /* the pointer on the bar: the track thickens, as a Mac's slider does */
     float th = MAC_UI ? (f || sk || hov ? 8 : 5) : f || sk ? 10 : 6;
     float tx = og.tx, tw = og.tw, ty = trkC - th / 2;
-    text_draw(c1, og.timeL, barTop, og.tsz, 600, WHITE_A(255), 0, 0, ALIGN_LEFT);
-    text_draw(c2, og.timeR, barTop, og.tsz, 600, WHITE_A(184), 0, 0, ALIGN_RIGHT);
+    float tyT = MAC_UI ? barTop : trkC + 14; /* (the TV: under the bar, as tvOS's) */
+    text_draw(c1, og.timeL, tyT, og.tsz, 600, WHITE_A(220), 0, 0, ALIGN_LEFT);
+    text_draw(c2, og.timeR, tyT, og.tsz, 600, WHITE_A(170), 0, 0, ALIGN_RIGHT);
     gfx_rrect(tx, ty, tw, th, 3, WHITE_A(51));
     float be = d > 0 ? (float)(video_buffered_end() / d) : 0;
     if (be > p)
@@ -8910,14 +8991,14 @@ static void draw_osd(void) {
           gfx_rrect(tx + tw * a, ty, tw * w, th, 3, WHITE_A(128));
         }
     }
-    gfx_rrect_h(tx, ty, tw * p, th, 3, ACC, ACC2);
+    gfx_rrect(tx, ty, tw * p, th, 3, WHITE_A(242)); /* (white, as the Apple TV's bar) */
     float kx = tx + roundf(tw * p);
     if (P.knA.v > 0.001f) {
       gfx_opacity_push(P.knA.v);
       if (MAC_UI)
         gfx_circle(kx, trkC, f || sk || hov ? 10 : 7, WHITE_A(255));
       else if (f || sk) {
-        gfx_circle(kx, trkC, 22, acc_a(0.5f));
+        gfx_circle(kx, trkC, 22, WHITE_A(70));
         gfx_circle(kx, trkC, 15, WHITE_A(255));
       } else
         gfx_circle(kx, trkC, 9, WHITE_A(255));
@@ -8971,7 +9052,8 @@ static void draw_osd(void) {
       else if (fa > 0.001f) {
         float w0 = P.focW.v, h0 = P.focH.v, sw = w0 * (1 + 0.16f * sv), sh = h0 * (1 - 0.08f * sv),
               px = P.focX.v + w0 / 2 - sw / 2, py = P.focY.v + h0 / 2 - sh / 2;
-        lglass_accent(px, py, sw, sh, sh / 2, fa);
+        gfx_shadow(px, py + 8, sw, sh, sh / 2, 24, BLACK_A((int)(90 * fa)));
+        gfx_rrect(px, py, sw, sh, sh / 2, WHITE_A((int)(245 * fa))); /* the lit one: plain white, as the Apple TV's */
       }
     }
     if (MAC_UI && P.tipA.v > 0.001f && P.tip[0]) { /* the button's name in a tooltip over it */
@@ -8988,28 +9070,28 @@ static void draw_osd(void) {
                 !strcmp(P.tip, P.btns[fi].lb); /* a button that cycles: one dot per choice under its name, the lit one
                                                   gliding on each press */
       if (cyc) { /* the name and its dots centred together in the pill's open part, whatever the name's length */
-        float cx = P.focX.v + 70 + (P.focW.v - 70 - 24) / 2;
+        float cx = P.focX.v + P.focH.v * 0.9f + (P.focW.v - P.focH.v * 0.9f - 22) / 2;
         int ai = !strcmp(P.aspect, "fill") ? 1 : !strcmp(P.aspect, "zoom") ? 2 : 0;
-        text_draw(P.tip, cx, P.focY.v + 38 - text_line_height(24) / 2.0f - 8, 24, 700, col_alpha(ACC_FG, ta), 0, 0,
+        text_draw(P.tip, cx, P.focY.v + P.focH.v / 2 - text_line_height(20) / 2.0f - 7, 20, 600, col_alpha(ATV_INK, ta), 0, 0,
                   ALIGN_CENTER);
-        cycle_dots(0, 3, ai, cx, P.focY.v + 38 + text_line_height(24) / 2.0f + 2, 11, 2.5f, col_alpha(ACC_FG, .3f * ta),
-                   col_alpha(ACC_FG, ta), 0);
+        cycle_dots(0, 3, ai, cx, P.focY.v + P.focH.v / 2 + text_line_height(20) / 2.0f, 11, 2.5f, col_alpha(ATV_INK, .3f * ta),
+                   col_alpha(ATV_INK, ta), 0);
       } else
-        text_draw(P.tip, P.focX.v + 70, P.focY.v + 38 - text_line_height(24) / 2.0f, 24, 700, col_alpha(ACC_FG, ta), 0,
+        text_draw(P.tip, P.focX.v + P.focH.v * 0.9f, P.focY.v + P.focH.v / 2 - text_line_height(20) / 2.0f, 20, 600, col_alpha(ATV_INK, ta), 0,
                   0, ALIGN_LEFT);
     }
     for (int i = 0; i < P.nbtn; i++) {
       float sz = P.btns[i].w, x = P.btns[i].x, y = P.btns[i].y;
       int f = i == fi;
       if (!f && !MAC_UI)
-        lglass_shell(x, y, sz, sz, sz / 2, RGBA(16, 16, 24, 90), 0.85f); /* glass at rest */
-      float isz = P.btns[i].big ? 48 : 34;
+        gfx_rrect(x, y, sz, sz, sz / 2, WHITE_A(34)); /* at rest: a faint light disc, as tvOS's */
+      float isz = P.btns[i].big ? 30 : 26;
       if (MAC_UI)
         isz = P.btns[i].big ? 38 : 28;
       float ix = x + sz / 2 - isz / 2, iy = y + sz / 2 - isz / 2;
-      uint32_t ic = f && !MAC_UI ? ACC_FG : WHITE_A(255);
+      uint32_t ic = f && !MAC_UI ? ATV_INK : WHITE_A(255);
       if (!strcmp(P.btns[i].id, "cc")) {
-        cc_icon(ix, iy, isz, ic, f && !MAC_UI ? ACC : RGBA(30, 30, 34, 235));
+        cc_icon(ix, iy, isz, ic, f && !MAC_UI ? WHITE_A(245) : RGBA(30, 30, 34, 235));
         continue;
       }
       icon_draw(!strcmp(P.btns[i].id, "pp") ? (paused() ? "p_play" : "p_pause") : P.btns[i].icon, ix, iy, isz, ic);
@@ -9141,7 +9223,7 @@ static void draw_osd(void) {
           icon_draw(ic, tx2, y + 22, 30, f && !cnt ? ACC_FG : WHITE_A(255));
           tx2 += 42;
         }
-        text_draw(pr->b[i].lb, tx2, y + (h - text_line_height(26)) / 2, 26, 700, f && !cnt ? ACC_FG : WHITE_A(255), 0,
+        text_draw(pr->b[i].lb, tx2, y + (h - text_line_height(24)) / 2, 24, 600, f && !cnt ? ACC_FG : WHITE_A(255), 0,
                   0, ALIGN_LEFT);
         x -= 16;
       }

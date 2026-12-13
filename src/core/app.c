@@ -239,7 +239,7 @@ uint32_t ACC, ACC2, ACC3, ACC_D, ACC_FG;
 const char *ACCENT_KEYS[18] = { "purple", "violet", "fuchsia", "pink", "rose", "red", "orange", "amber",  "gold",
                                 "lime",   "green",  "emerald", "teal", "cyan", "sky", "blue",   "indigo", "graphite" };
 static const uint32_t ACCENTS[18][4] = {
-  { 0x8c5cff, 0xb794ff, 0xc9b8ff, 0x5b34e6 }, { 0xa855f7, 0xd8b4fe, 0xe9d5ff, 0x7e22ce },
+  { 0x7b5bf5, 0xa28df8, 0xcbbffb, 0x5a3ad8 }, { 0xa855f7, 0xd8b4fe, 0xe9d5ff, 0x7e22ce },
   { 0xd946ef, 0xf0abfc, 0xf5d0fe, 0xa21caf }, { 0xec4899, 0xf9a8d4, 0xfbcfe8, 0xbe185d },
   { 0xf43f5e, 0xfda4af, 0xfecdd3, 0xbe123c }, { 0xef4444, 0xfca5a5, 0xfecaca, 0xb91c1c },
   { 0xf97316, 0xfdba74, 0xfed7aa, 0xc2410c }, { 0xf59e0b, 0xfcd34d, 0xfde68a, 0xb45309 },
@@ -249,7 +249,9 @@ static const uint32_t ACCENTS[18][4] = {
   { 0x0ea5e9, 0x7dd3fc, 0xbae6fd, 0x0369a1 }, { 0x3b82f6, 0x93b4ff, 0xc4d6ff, 0x1d4ed8 },
   { 0x6366f1, 0xa5b4fc, 0xc7d2fe, 0x4338ca }, { 0x9aa3b5, 0xd3d8e2, 0xeef0f4, 0x525a6c }
 }; /* (round the wheel, then graphite: a cool glassy grey; purple, the first, is the dynamic modes' default) */
-#define ACC_DEFAULT ACCENTS[0]
+#define ACC_DEFAULT ACC_TVOS
+static const uint32_t ACC_TVOS[4] = { 0xeeeff2, 0xffffff, 0xffffff, 0xa9adb8 }; /* this build: tvOS's own focus, a soft
+                                                                               white with dark words on it */
 static const uint32_t TINT_GREY[4] = { 0x9aa6bd, 0xc1c9d8, 0xe1e5ee, 0x5d6880 };
 static uint32_t accFrom[5], accTo[5];
 static Timer1 accFade;
@@ -294,7 +296,7 @@ uint32_t acc_a(float a) {
   return col_alpha(ACC, a);
 }
 static const char *accent_mode(void) {
-  const char *a = store_get("accent", "logo");
+  const char *a = store_get("accent", "tvos");
   if (!strcmp(a, "duo"))
     a = "adaptive";
   return a;
@@ -304,6 +306,8 @@ int accent_dynamic(void) {
   return !strcmp(a, "adaptive") || !strcmp(a, "logo");
 }
 static const uint32_t *fixed_accent(const char *a) {
+  if (!strcmp(a, "tvos") || !strcmp(a, "purple")) /* (purple, this fork's old default, is tvOS's white now) */
+    return ACC_TVOS;
   for (int i = 0; i < 18; i++)
     if (!strcmp(a, ACCENT_KEYS[i]))
       return ACCENTS[i];
@@ -1457,7 +1461,7 @@ static void bg_picture(const BgLayer *l, float alpha) {
   gfx_image(l->tex, 0, 0, SB_W, SB_H, 0, WHITE_A((int)(255 * 0.86f * alpha + 0.5f)), u0, v0, u1, v1);
 }
 static void bg_shading(int mode, float alpha) {
-  vig_draw(mode, RGBA(18, 18, 20, (int)(255 * alpha + .5f)), SB_H);
+  vig_draw(mode, col_alpha(PAGE, alpha), SB_H);
 }
 /* the layer as one opaque picture: shading a mix of two pictures is the mix of the two shaded
    pictures, so each layer carries its own shading and the crossfade stays exact */
@@ -1541,6 +1545,12 @@ unsigned bg_glass_tex(float *alpha) {
   if (alpha)
     *alpha = bgFadingOut ? 1 - k : 1;
   return bg_baked_current(l) || (l->bakedOk && !strcmp(l->bakedUrl, l->url)) ? l->baked.tex : 0;
+}
+/* Stremio's page: a 41-degree gradient, dark at the bottom left, its blue-violet at the top right (stremio-web's
+   body background). Two quads: across, then a darkening from the top down */
+void app_page_draw(void) {
+  gfx_rrect_h(0, 0, SB_W, SB_H, 0, PAGE, PAGE2);
+  gfx_rrect_v(0, 0, SB_W, SB_H, 0, col_alpha(PAGE, 0), col_alpha(PAGE, 0.85f));
 }
 void bg_draw(void) {
   float k = bgFade.on ? ease_apply(EASE_CSS_EASEOUT, timer_x(&bgFade)) : 1;
@@ -1815,6 +1825,9 @@ void app_open_external(const char *url, const char *name) {
   o.sub = nm[0] ? nm : NULL;
   o.url = url;
   qrcard_show(&o);
+}
+Scr app_back_top(void) { /* this build: the page the current one was opened from (the title page's neighbours) */
+  return nback > 0 ? backStack[nback - 1] : SCR_HOME;
 }
 void app_open_item(const Item *it) {
   if (it->cw && !it->up) {

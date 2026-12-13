@@ -45,11 +45,11 @@
 #define HERO_Y 100.0f
 #define HERO_W (SB_W * 0.52f)
 /* the boards' cards: fewer, bigger (about five and a half across, one row in full view) */
-#define RC_W 300.0f
-#define RC_H 450.0f
+#define RC_W 316.0f /* a poster: large, as Netflix's on a TV (about five and a half to a row) */
+#define RC_H 474.0f
 #define RW_W 500.0f
 #define RW_H 281.0f
-#define RGAP 28.0f
+#define RGAP 36.0f
 #define DESC_PX 27
 #define DESC_LH (27 * 1.5f)
 #define META_PX 25
@@ -63,6 +63,7 @@
 #define HOME_SPOT_DY 466.0f /* the rows under the billboard: the first row's title just below it */
 #define CINE_TOP 104.0f /* the focused row's top, docked under the bar */
 #define CINE_DET_H 150.0f /* the details under the open card */
+#define CINE_DET_WIDE_H 118.0f /* ... under a wide card (Continue Watching): its name and a shorter synopsis, smaller */
 #define CINE_DESC_W 940.0f /* about 70 characters a line at 27 px */
 #define RANK_W 130.0f /* a Top 10 card's numeral, in front of it */
 /* cp: each card's resolved picture and words beside its item (cpSt 0 not yet, 1 final, 2 its translation may still
@@ -210,6 +211,17 @@ static Board *cur(void) {
 static int lay0(const Board *b) {
   return b->kind == 0 || (b->kind == 1 && b->cine);
 }
+/* Home in the classic layout, laid out as Stremio's board: the rows start under the top bar, each poster has its name
+   under it, and there is no hero of the focused title nor its backdrop (the page is Stremio's own gradient) */
+static int stremio_home(const Board *b) {
+  return b->kind == 0 && !b->cine;
+}
+#define PT_GAP 14.0f /* a poster to its name */
+#define PT_PX 23 /* the name under a poster: its size, two lines at most */
+#define PT_LH 29.0f
+static int row_titled(const Board *b, const Row *r) {
+  return stremio_home(b) && !r->wide && !r->ntiles;
+}
 static int spot1(const Board *b) {
   return b->kind == 1 && !b->cine && b->dtype != 3; /* (the Catalogue has no spotlight, in either layout) */
 }
@@ -256,7 +268,11 @@ static float card_h(const Row *r) {
   return r->wide ? RW_H : RC_H;
 }
 static float row_h(const Row *r) {
-  return (18 + text_line_height(31) + 26 + card_h(r) + 34 + r->extra) * (r->closing ? r->hk : 1);
+  float names = r->wide || r->ntiles || !boards[0].n || r < boards[0].rows || r >= boards[0].rows + boards[0].n ||
+                        !stremio_home(&boards[0])
+                    ? 0
+                    : PT_GAP + 2 * PT_LH;
+  return (18 + text_line_height(31) + 26 + card_h(r) + 34 + names + r->extra) * (r->closing ? r->hk : 1);
 } /* (a row closing: its height goes as the ones under it move up) */
 static float step_of(const Row *r) {
   return card_w(r) + RGAP + (r->rank ? RANK_W : 0);
@@ -265,6 +281,7 @@ static float step_of(const Row *r) {
    hero, the details and the hold menu never see it); the whole catalog is on the grid it opens */
 #define SEEALL_AT 60
 #define CARD_OPEN_AFTER 3.0f
+#define CARD_OPEN_SOON 1.4f /* Stremio's Home: a pause on a poster opens its preview sooner, as Netflix's does */
 #define CINE_OPEN_MIN 0.12f /* the cinematic card at its quickest: the row has settled under a held arrow */
 /* the cinematic card's rest before it opens (Settings > For You > Card opens after), read again only when a setting
  * changes */
@@ -281,7 +298,7 @@ static float cine_open_after(void) {
   }
   return v;
 }
-#define CARD_OPEN_W 800.0f /* 16:9 at a poster's height */
+#define CARD_OPEN_W 843.0f /* 16:9 at a poster's height */
 /* Settings > Appearance > Poster cards: "wide" cuts a poster card from the title's wide picture (the look
    since 2.1.10); anything else, and the default, draws the addon's own poster and cuts the wide picture only for a
    title without one. Read again only when a setting changes. The one place that decides the default. */
@@ -325,6 +342,32 @@ static const Item *focused_of(Board *b) {
     return NULL;
   Row *r = &b->rows[b->rowIdx];
   return r->col < r->items.n ? &r->items.items[r->col] : NULL;
+}
+/* this build: the title page's left / right, as Apple TV+'s: the next title of the row (or billboard) it was opened
+   from becomes the focus there, and is handed back to open */
+int board_neighbor(int scr, int dir, Item *out) {
+  Board *b = scr == SCR_HOME ? &boards[0] : scr == SCR_DISC ? &boards[discBoard] : scr == SCR_COL ? &boards[2] : NULL;
+  if (!b)
+    return 0;
+  if (spotOn(b) && lay0(b) && b->nfeat > 1) {
+    b->featIdx = (b->featIdx + dir + b->nfeat) % b->nfeat;
+    for (int i = 0; i < NFEAT; i++)
+      tween_set(&b->dotW[i], i == b->featIdx ? 34 : 10);
+    *out = b->feat[b->featIdx];
+    return 1;
+  }
+  if (b->rowIdx >= b->n)
+    return 0;
+  Row *r = &b->rows[b->rowIdx];
+  int c = r->col + dir;
+  if (r->ntiles || c < 0 || c >= r->items.n)
+    return 0;
+  const Item *it = &r->items.items[c];
+  if (!it->id[0] || card_is_channel(it))
+    return 0;
+  r->col = c;
+  *out = *it;
+  return 1;
 }
 const Item *board_next_item(void) {
   Board *b = cur();
@@ -1009,7 +1052,8 @@ static void rows_window(Board *b) {
 static void bill_fill(Board *b, int first, int pg) {
   ItemList l;
   int n = recs_billboard_k(pg, &l);
-  if (pg && n <= 0) { /* a tab's page with no billboard: the Cinemeta spotlight stays */
+  if ((pg || b->nfeat) && n <= 0) { /* a tab's page with no billboard, or Home with the popular ones already in: the
+                                        Cinemeta spotlight stays */
     itemlist_clear(&l);
     return;
   }
@@ -1465,8 +1509,8 @@ static void feat_fill(Board *b) {
     ani_feat_fill(b);
     return;
   }
-  if (b->kind != 1 || b->dtype == 3 || b->dtype == 5 || b->nfeat || b->featLoad)
-    return;
+  if ((b->kind != 1 && !(b->kind == 0 && b->cine)) || b->dtype == 3 || b->dtype == 5 || b->nfeat || b->featLoad)
+    return; /* (Home too, in this build: with no Top picks of its own, the popular films and series fill its billboard) */
   b->featLoad = 1;
   b->featGotM = b->featGotS = 0;
   time_t t = time(NULL);
@@ -1714,8 +1758,8 @@ static void hero_apply(Board *b) {
     tween_to(&b->heroA, 0, 0.12f, EASE_CSS_EASEIN);
     b->heroSet = 0;
     const ColFolder *tf = tile_cur(b);
-    if (b->cine)
-      bg_set(NULL, 0, NULL); /* the cinematic layout has no page backdrop, for a tile either */
+    if (b->cine || stremio_home(b))
+      bg_set(NULL, 0, NULL); /* the cinematic layout has no page backdrop, for a tile either (nor Stremio's board) */
     else if (tf && (tf->hero[0] || tf->cover[0]))
       bg_set(tf->hero[0] ? tf->hero : tf->cover, b->fastBg ? 0 : 400, tf->cover);
     b->fastBg = 0;
@@ -1732,7 +1776,7 @@ static void hero_apply(Board *b) {
   int delay = (app_splash_done && !fast) ? (int)((0.4f - idle) * 1000) : 0;
   if (delay < 0)
     delay = 0;
-  if (b->cine)
+  if (b->cine || stremio_home(b))
     bg_set(NULL, 0, NULL);
   else
     bg_set(bgu, delay, pu); /* shown ~0.4 s after the last move (the cinematic Home has none) */
@@ -2167,14 +2211,30 @@ static void bill_draw(Board *b) {
     HeroLay *hl = hero_lay(b);
     float lw, lh;
     GLuint lt;
-    float my = by - 30 - 34;
+    /* this build: the description over the buttons, and the meta line led by Movie / Series */
+    const float DW = 820, DLH = 31;
+    int dl = v->desc[0] ? text_wrap_count(v->desc, DW, 3, 22, 400, 0) : 0;
+    float mlh = text_line_height(META_PX), dTop = by - 30 - dl * DLH, my = (dl ? dTop - 16 : by - 30) - mlh;
     gfx_opacity_push(ha);
-    int dk = logo_dark(v->logo), lf = logo_fit(v->logo, 560, 160, &lw, &lh, &lt); /* (asked for either way) */
+    int dk = logo_dark(v->logo), lf = logo_fit(v->logo, 500, 140, &lw, &lh, &lt); /* (asked for either way) */
     if (dk == 0 && lf)
-      gfx_image(lt, rtl ? x - lw : x, my - 26 - lh, lw, lh, 0, WHITE_A((int)(255 * b->logoIn.v)), 0, 0, 1, 1);
+      gfx_image(lt, rtl ? x - lw : x, my - 22 - lh, lw, lh, 0, WHITE_A((int)(255 * b->logoIn.v)), 0, 0, 1, 1);
     else if (dk == 1 && !v->wait)
-      text_draw_wrapped(v->name, x, my - 26 - 2 * 80, 900, 2, 76, 700, WHITE_A(255), -1.2f, align, 80);
-    meta_draw_p(&hl->mp, x, my, WHITE_A(235), align);
+      text_draw_wrapped(v->name, x, my - 22 - 2 * 72, 900, 2, 68, 700, WHITE_A(255), -1.2f, align, 72);
+    float mx = x;
+    if (it->type[0]) { /* Movie / Series: a small outlined tag */
+      const char *tg = strcmp(it->type, "series") ? T("Movie") : T("Series tag");
+      if (!strcmp(tg, "Series tag"))
+        tg = "Series"; /* (one series: its own word where the language has one) */
+      float tw = text_width(tg, 18, 700, 0.6f) + 24, th = 30, ty = my + (mlh - th) / 2, tx = rtl ? x - tw : x;
+      gfx_ring(tx, ty, tw, th, 6, 1.5f, WHITE_A(190));
+      text_draw(tg, tx + 12, ty + (th - text_line_height(18)) / 2, 18, 700, WHITE_A(235), 0.6f, 0, ALIGN_LEFT);
+      mx = rtl ? x - tw - 16 : x + tw + 16;
+    }
+    meta_draw_p(&hl->mp, mx, my, WHITE_A(235), align);
+    if (dl)
+      text_draw_wrapped(v->desc, x, dTop + (DLH - text_line_height(22)) / 2, DW, 3, 22, 400, WHITE_A(215), 0, align,
+                        DLH);
     gfx_opacity_pop();
   }
   int f = spotOn(b) && !topNav.active;
@@ -2195,15 +2255,36 @@ static void bill_draw(Board *b) {
     bill_btn(x, by, pw, 1, f && b->billBtn == 0, 1);
     bill_btn(x + pw + 18, by, mw, 0, f && b->billBtn == 1, 1);
   }
+  if (b->nfeat > 1) { /* this build: a dot per title, the current one long, at the other edge level with the buttons */
+    int n = b->nfeat > NFEAT ? NFEAT : b->nfeat, ci = b->featIdx % b->nfeat;
+    float tot = 0;
+    for (int i = 0; i < n; i++)
+      tot += b->dotW[i].v + 10;
+    float dx = rtl ? X + 60 : X + W - 60 - tot + 10, dyy = by + 33 - 5;
+    for (int i = 0; i < n; i++) {
+      float w = b->dotW[i].v;
+      gfx_rrect(dx, dyy, w, 10, 5, i == ci ? WHITE_A(f ? 245 : 200) : WHITE_A(f ? 110 : 80));
+      dx += w + 10;
+    }
+  }
   gfx_opacity_pop();
 }
 /* the open card's details, under it (cinematic Home): the facts, then two lines of description */
-static void cine_details(Board *b, float x, float y, int rtl) {
+static void cine_details(Board *b, float x, float y, int rtl, int wide) {
   if (!b->heroSet || b->heroA.v <= 0.002f)
     return;
   HeroView *v = &b->view;
   HeroLay *hl = hero_lay(b);
   int align = rtl ? ALIGN_RIGHT : ALIGN_LEFT;
+  if (wide) { /* Continue Watching: the name, then the synopsis, both smaller than an open poster's */
+    gfx_opacity_push(b->heroA.v);
+    const char *nm = v->name[0] ? v->name : b->hero.name;
+    text_draw(nm, x, y, 28, 700, WHITE_A(240), 0, CINE_DESC_W, align);
+    if (v->desc[0])
+      text_draw_wrapped(v->desc, x, y + 42, CINE_DESC_W * 0.82f, 2, 22, 400, WHITE_A(190), 0, align, 31);
+    gfx_opacity_pop();
+    return;
+  }
   gfx_opacity_push(b->heroA.v);
   meta_draw_p(&hl->mp, x, y, WHITE_A(230), align);
   if (v->desc[0])
@@ -2276,8 +2357,9 @@ static void cine_card_art(const Item *it, float ox, float cy, float ow, float ch
   logo_src(it, lu, sizeof lu);
   float lw, lh;
   GLuint lt;
-  if (logo_fit(lu, 360, 130, &lw, &lh, &lt))
-    gfx_image(lt, rtl ? ox + ow - 28 - lw : ox + 28, cy + ch - 28 - lh, lw, lh, 0, WHITE_A((int)(255 * ek)), 0, 0, 1,
+  float lmw = fminf(360, ow * 0.44f), lmh = fminf(130, ch * 0.3f); /* (a wide card's logo: smaller, as its card) */
+  if (logo_fit(lu, lmw, lmh, &lw, &lh, &lt))
+    gfx_image(lt, rtl ? ox + ow - 24 - lw : ox + 24, cy + ch - 24 - lh, lw, lh, 0, WHITE_A((int)(255 * ek)), 0, 0, 1,
               1);
   else if ((!lu[0] || img_failed(lu)) && it->name[0])
     text_draw_wrapped(it->name, ox + 28, cy + ch - 28 - 2 * 44, ow - 56, 2, 40, 700, WHITE_A((int)(255 * ek)), -0.4f,
@@ -2293,7 +2375,7 @@ static void cine_card_art(const Item *it, float ox, float cy, float ow, float ch
     const char *t = T(k == 0 ? "We think you'll love this" : "Recently added");
     float tw = text_width(t, 21, 600, 0), w = tw + 62;
     float px = rtl ? bx : bx - w;
-    gfx_rrect(px, byy, w, 42, 10, RGBA(18, 18, 20, (int)(220 * ek)));
+    gfx_rrect(px, byy, w, 42, 10, col_alpha(PAGE, 0.86f * ek));
     gfx_rrect(px + 12, byy + 10, 22, 22, 5,
               k == 0 ? RGBA(0xe8, 0xb0, 0x4a, (int)(255 * ek)) : RGBA(0xe5, 0x48, 0x4d, (int)(255 * ek)));
     text_draw(t, px + 44, byy + (42 - text_line_height(21)) / 2, 21, 600, WHITE_A((int)(255 * ek)), 0, 0, ALIGN_LEFT);
@@ -2328,6 +2410,8 @@ static void spot_focus(int a, int c) {
 }
 #endif
 static void hero_draw(Board *b) {
+  if (stremio_home(b))
+    return; /* Stremio's board: the rows say it all */
   if (b->cine) {
     if (b->bill)
       bill_draw(b);
@@ -2335,7 +2419,7 @@ static void hero_draw(Board *b) {
   } /* the cinematic Home: the billboard; the rows draw their own details */
   if (spot1(b) && b->spotA.v > 0.001f)
     gfx_alpha_tex(scrim_tex(), 260, 170, SB_W - 520, 460,
-                  RGBA(18, 18, 20, (int)(255 * b->spotA.v))); /* painted once, one quad */
+                  col_alpha(PAGE, b->spotA.v)); /* painted once, one quad */
   if (spot1(b))
     dots_draw(b);
 #if SB_WINDOWED
@@ -2394,7 +2478,14 @@ static void hero_draw(Board *b) {
 }
 
 /* ---- the screen ---- */
+static int tabDir; /* this build: a tab switch slides in from the side the top bar moved to (-1 left, 1 right) */
 static void board_enter_k(Board *b) {
+  {
+    static int lastTab = -1;
+    int t = topNav.idx;
+    tabDir = lastTab < 0 || t == lastTab ? 0 : t > lastTab ? 1 : -1;
+    lastTab = t;
+  }
   if (getenv("SB_TABLOG") && (b->kind == 0 || b->dtype == 1 || b->dtype == 2 || b->dtype == 4))
     b->tabReadyAt = app_now();
   int fresh =
@@ -2406,8 +2497,8 @@ static void board_enter_k(Board *b) {
     load_catalog_rows(b, b->kind == 1, keep);
     rows_window(b);
   }
-  if (b->kind == 1)
-    feat_fill(b); /* (the Shows / Movies billboard: its titles on their way before it can show) */
+  if (b->kind == 1 || (b->kind == 0 && b->cine))
+    feat_fill(b); /* (the Shows / Movies billboard: its titles on their way before it can show; Home's popular ones) */
   if (spotk(b)) {
     feat_fill(b);
     feat_arm(b);
@@ -2983,7 +3074,7 @@ static void card_open_tick(Board *b, float dt) {
     b->expCol = r->col; /* as Netflix's: along the row the first place stays open (row_lay passes it on) */
   if (b->exp.v > 0.001f && (!here || b->expRow != b->rowIdx || b->expCol != r->col))
     tween_set(&b->exp, 0); /* moved: shut at once, the row must not lag behind the remote */
-  if (here && (along || app_trailer_idle() > (b->cine ? cine_open_after() : CARD_OPEN_AFTER)) &&
+  if (here && (along || app_trailer_idle() > (b->cine ? cine_open_after() : stremio_home(b) ? CARD_OPEN_SOON : CARD_OPEN_AFTER)) &&
       (b->cine || strcmp(store_get("bgTrailer", bgt_default_on()),
                          "false"))) { /* (the setting read only once it could matter: not every frame) */
     if (b->exp.to < 1) {
@@ -3204,10 +3295,13 @@ static void board_tick(float dt) {
   if (lay0(b)) { /* the focused row's details make room under it; the rows dock under the bar */
     int fo = focusOn(b);
     for (int i = 0; i < b->n; i++)
-      b->rows[i].extra = b->cine && fo && i == b->rowIdx && b->rows[i].items.n && !b->rows[i].wide && !b->rows[i].ntiles
-                             ? CINE_DET_H
+      b->rows[i].extra = b->cine && fo && i == b->rowIdx && b->rows[i].items.n && !b->rows[i].ntiles
+                             ? (b->rows[i].wide ? CINE_DET_WIDE_H : CINE_DET_H)
                              : 0;
-    tween_to(&b->topY, b->cine && !spotOn(b) && !(b->bill && topNav.active && !b->rowIdx) ? CINE_TOP : ROWS_TOP, 0.32f,
+    tween_to(&b->topY,
+             (b->cine && !spotOn(b) && !(b->bill && topNav.active && !b->rowIdx)) || stremio_home(b) ? CINE_TOP
+                                                                                                  : ROWS_TOP,
+             0.32f,
              EASE_WEB);
     tween_tick(&b->topY, dt);
   }
@@ -4030,7 +4124,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
       const CardPrep *cp = row_prep(r, i, load, &hold, NULL);
       float ox = rtl ? x - exi : x, ow = cw + exi, eki = exi / (CARD_OPEN_W - cw);
       card_hit(ox, cy, ow, ch, ri, i);
-      gfx_rrect(ox, cy, ow, ch, CARD_R, RGB(0x12, 0x12, 0x14));
+      gfx_rrect(ox, cy, ow, ch, CARD_R, PAGE2);
       card_wide(b, r, &r->items.items[i], cp, x, ox, ow, cy, cw, ch, eki, rtl, 0);
       if (b->cine)
         cine_card_art(&r->items.items[i], ox, cy, ow, ch, eki, rtl);
@@ -4051,6 +4145,18 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
     fill_card(r, i, x, cy, cw, ch, cp && cp->crop, 0);
     lift_end(lk, x, cy, cw, ch, CARD_R);
   }
+  if (row_titled(b, r))
+    for (int i = i0; i <= i1; i++) {
+      float x = 48 + lay_x(&L, i, step) + rk0 + (rem && i >= b->remIdx ? step * (1 - rk) : 0);
+      if (rtl)
+        x = SB_W - x - cw;
+      if ((active && i == r->col && ek > 0.02f) || lay_ex(&L, i) > 0.5f)
+        continue; /* a card opened wide shows its own details */
+      const char *nm = r->items.items[i].name;
+      if (nm[0])
+        text_draw_wrapped(nm, x + cw / 2, cy + ch + PT_GAP, cw + RGAP - 8, 2, PT_PX, 600,
+                          active && i == r->col ? WHITE_A(255) : WHITE_A(214), 0, ALIGN_CENTER, PT_LH);
+    } /* Stremio's board: each poster's name under it, centred, two lines at most */
   if (ca < 1)
     gfx_opacity_pop();
   if (near) {
@@ -4098,7 +4204,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
     lift_begin_z(lk, 1, hp, ox, cy, ow, ch, CARD_R,
                  0.06f * (1 - ek)); /* (still when open: the video's rectangle cannot scale with it) */
     if (ex > 0)
-      gfx_rrect(ox, cy, ow, ch, CARD_R, RGB(0x12, 0x12, 0x14));
+      gfx_rrect(ox, cy, ow, ch, CARD_R, PAGE2);
     float sd = L.slot ? (r->col - r->pos.v) : 0; /* the slot: the title before, under the new one fading in */
     int pv = r->col + (sd > 0 ? -1 : 1);
     sd = sd < 0 ? -sd : sd;
@@ -4132,10 +4238,13 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
       if (va > 0.001f) {
         gfx_hole(ox, cy, ow, ch, CARD_R, va);
         gfx_ring(ox, cy, ow, ch, CARD_R, 3, WHITE_A((int)(235 * va)));
+        if (b->cine)
+          cine_card_art(&r->items.items[r->col], ox, cy, ow, ch, va, rtl); /* the logo over the trailer, as Netflix's
+                                                                                (the hole had wiped it) */
       }
     } /* the video shows through, under the card's own edge */
     if (b->cine && r->extra > 0)
-      cine_details(b, rtl ? ox + ow : ox, cy + ch + 24, rtl);
+      cine_details(b, rtl ? ox + ow : ox, cy + ch + 24, rtl, r->wide);
     if (ra < 1)
       gfx_opacity_pop();
   }
@@ -4266,11 +4375,20 @@ static void board_draw(void) {
     }
   } else
 #endif
+  {
+    float hk = b->fade.on ? ease_apply(EASE_CSS_EASEOUT, timer_x(&b->fade) * 1.25f) : 1; /* the billboard slides in
+                                                                                             with the tab */
+    float hdx = tabDir * 120 * (1 - (hk > 1 ? 1 : hk)) * (app_rtl() ? -1 : 1);
+    if (fabsf(hdx) > 0.01f)
+      gfx_offset_push(hdx, 0);
     hero_draw(b);
+    if (fabsf(hdx) > 0.01f)
+      gfx_offset_pop();
+  }
   {
     const ColFolder *tf =
         focusOn(b) ? tile_cur(b) : NULL; /* a tile in focus: its logo, or its name, where a title's would be */
-    if (tf && !(b->cine && !spotOn(b))) {
+    if (tf && !(b->cine && !spotOn(b)) && !stremio_home(b)) {
       int rtl = app_rtl();
       float lw, lh, x = rtl ? SB_W - HERO_X : HERO_X;
       GLuint lt;
@@ -4352,15 +4470,17 @@ static void board_draw(void) {
       rk = ease_apply(EASE_CSS_EASEOUT, t < 0 ? 0 : t > 1 ? 1 : t);
       rdy = 28 * (1 - rk);
     }
+    float rdx = tabDir * 90 * (1 - rk) * (app_rtl() ? -1 : 1); /* (and from the side the tab bar moved to) */
     int inView = (browse || r->a.v > 0.001f) && y + b->hostY.v + sy < SB_H &&
                  y + h + b->hostY.v + sy > clipTop;
     img_ctx_row(i);
     if (inView) {
       vis++;
-      if (rdy > 0.01f)
-        gfx_offset_push(0, rdy);
+      int mv = rdy > 0.01f || fabsf(rdx) > 0.01f;
+      if (mv)
+        gfx_offset_push(rdx, rdy);
       row_draw(b, r, i, y, abs(i - anchor) <= 3, browse ? rk : ra0 * rk * r->a.v);
-      if (rdy > 0.01f)
+      if (mv)
         gfx_offset_pop();
     } else if (abs(i - anchor) <= 3) {
       int c0 = (int)(r->off.v / step_of(r));
@@ -4726,7 +4846,7 @@ void board_ph_enter(int kind) {
     b->libVer = lib_version();
     load_catalog_rows(b, b->kind == 1, b->n > 0);
   }
-  if (b->kind == 1)
+  if (b->kind == 1 || (b->kind == 0 && b->cine))
     feat_fill(b);
 }
 void board_ph_tick(int kind, int r0, int r1, float dt) {

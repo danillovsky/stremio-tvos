@@ -228,6 +228,82 @@ int main(void) {
     CHECK(swipe_take(&s, 1, &dx, &dy) == 0 && dx == 0 && dy == 0, "an empty queue");
   }
 
+  /* the system's swipe recogniser as a fallback (swipe_credit): a step when the touches made none, never a second */
+  {
+    int dx, dy;
+    swipe_reset(&s); /* touches too short to step: the system's swipe counts, then a pitch more steps again */
+    swipe_down(&s, .5f, .5f, 1000);
+    swipe_move(&s, .56f, .5f, 1040);
+    CHECK(!swipe_take(&s, 1040, &dx, &dy), "short of FIRST: no step of its own");
+    CHECK(swipe_credit(&s, 1, 1, 1040) == 1, "the system's swipe steps when the touches did not");
+    CHECK(swipe_credit(&s, 1, 1, 1050) == 0, "a second system swipe in the same gesture does not");
+    swipe_move(&s, .60f, .5f, 1100);
+    CHECK(!swipe_take(&s, 1100, &dx, &dy), "a little more travel after the credit: no second step");
+    swipe_move(&s, .80f, .5f, 1200);
+    CHECK(swipe_take(&s, 1200, &dx, &dy) && dx == 1, "a pitch further: the next step, the same way");
+
+    swipe_reset(&s); /* the touches stepped first: the system's swipe adds nothing */
+    swipe_down(&s, .2f, .5f, 2000);
+    swipe_move(&s, .40f, .5f, 2050);
+    CHECK(swipe_take(&s, 2050, &dx, &dy) && dx == 1, "a touch step");
+    CHECK(swipe_credit(&s, 1, 1, 2060) == 0, "the system's swipe after a touch step: nothing more");
+
+    swipe_reset(&s); /* a click ended the gesture: the system's swipe does not step either */
+    swipe_down(&s, .5f, .5f, 3000);
+    swipe_cancel(&s);
+    CHECK(swipe_credit(&s, 2, -1, 3010) == 0, "after a click: nothing");
+
+    swipe_reset(&s); /* lifted before FIRST and too slow to flick: the system's swipe still steps */
+    swipe_down(&s, .5f, .5f, 4000);
+    swipe_up(&s, .5f, .44f, 4400);
+    CHECK(swipe_credit(&s, 2, -1, 4410) == 1, "after a lift with no step: the system's swipe steps");
+
+    swipe_reset(&s); /* the two disagree on the axis: one step, then this gesture is done */
+    swipe_down(&s, .5f, .5f, 5000);
+    swipe_move(&s, .5f, .57f, 5030);
+    CHECK(swipe_credit(&s, 1, -1, 5040) == 1, "a sideways system swipe on an up-down touch: it steps");
+    swipe_move(&s, .5f, .95f, 5200);
+    CHECK(!swipe_take(&s, 5200, &dx, &dy), "and the touches make no more");
+  }
+
+  /* a turn without lifting: sideways along the top bar, then down into the page */
+  {
+    Swipe s;
+    int dx, dy, right = 0, down = 0;
+    swipe_reset(&s);
+    swipe_down(&s, .2f, .3f, 1000);
+    unsigned t = 1000;
+    for (float x = .2f; x <= .45f; x += .025f) { /* right a little more than one item */
+      t += 16;
+      swipe_move(&s, x, .3f, t);
+      while (swipe_take(&s, t, &dx, &dy))
+        right += dx == 1, down += dy == 1;
+    }
+    for (float y = .3f; y <= .52f; y += .02f) { /* then down, without lifting */
+      t += 16;
+      swipe_move(&s, .45f, y, t);
+      while (swipe_take(&s, t + 200, &dx, &dy))
+        right += dx == 1, down += dy == 1;
+    }
+    swipe_up(&s, .45f, .52f, t + 16);
+    while (swipe_take(&s, t + 400, &dx, &dy))
+      right += dx == 1, down += dy == 1;
+    CHECK(right >= 1, "the sideways part steps right (%d)", right);
+    CHECK(down >= 1, "the turn down steps down too (%d)", down);
+
+    swipe_reset(&s); /* a straight swipe with a little wobble across: no turn */
+    swipe_down(&s, .2f, .5f, 3000);
+    int wob = 0;
+    t = 3000;
+    for (int i = 0; i < 12; i++) {
+      t += 16;
+      swipe_move(&s, .2f + i * .05f, .5f + (i % 2 ? .04f : 0), t);
+      while (swipe_take(&s, t + 200, &dx, &dy))
+        wob += dy != 0;
+    }
+    CHECK(wob == 0, "a wobble across a sideways swipe makes no up-down step (%d)", wob);
+  }
+
   if (fails) {
     printf("%d FAILED\n", fails);
     return 1;

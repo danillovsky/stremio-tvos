@@ -669,6 +669,8 @@ static void live_frame(void) {
   app_tick(dt);
   splash_tick(dt);
   gfx_begin(player_live() ? RGBA(0, 0, 0, 0) : PAGE);
+  if (!player_live())
+    app_page_draw();
   app_draw();
   splash_draw();
   gfx_end();
@@ -819,7 +821,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "[start] %d MB of RAM, drawing size %s\n", memMb, light ? "720p light" : "full");
 #endif
   }
-  SDL_Window *win = SDL_CreateWindow("Origin", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
+  SDL_Window *win = SDL_CreateWindow("Stremio", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
 #if SB_PREVIEW
   if (win && getenv("SB_SHOW")) {
     SDL_ShowWindow(win);
@@ -937,6 +939,11 @@ int main(int argc, char **argv) {
         : memMb < 3000 ? 256
                        : 384); /* pictures under the RAM the TV has (the shared atlas, backdrop and text add ~20 MB). A
                                   full Home of crops is ~390 MB: the C1 (2.6 GB, 500 MB idle) keeps ~20 rows, a PC all */
+#if SB_REMOTE_PAD
+  if (memMb > 0 && memMb < 2600)
+    img_set_budget_mb(160); /* this build: an Apple TV HD (2 GB, shared with the film's decoder and the bigger posters):
+                               the pictures kept under 160 MB, so the system never closes the app for memory */
+#endif
   if (fill_dev_budget_pct() != 100 && img_budget_mb() > 0)
     img_set_budget_mb(img_budget_mb() * fill_dev_budget_pct() / 100); /* development: SB_DEV_BUDGET_PCT */
   i18n_init(plat_asset_dir(),
@@ -1513,12 +1520,49 @@ int main(int argc, char **argv) {
       }
       lastDraw = SDL_GetTicks();
     }
+#if SB_REMOTE_PAD
+    /* this build (an Apple TV HD's A8): at rest, half the frames. Nothing pressed for 2.5 s, nothing moving for 0.5 s,
+       no picture coming, no preview and no film playing: a frame every 33 ms (timed motion, a breathing hint, the
+       saver's drift, keeps its speed at 30 a second); the next key or move brings 60 back at once */
+    else if (!script && !shot) {
+      static Uint32 lastDrawTv;
+      static unsigned seenM;
+      static double movedAt;
+      double tn = SDL_GetTicks() / 1000.0;
+      if (anim_moves != seenM) {
+        seenM = anim_moves;
+        movedAt = tn;
+      }
+      int q, w2;
+      img_queue_stats(&q, &w2);
+      BgtState bs = bgt_state();
+      int rest = !getenv("SB_IDLE_OFF") && !player_open() && app_splash_done && app_idle() > 2.5f &&
+                 tn - movedAt > 0.5 && !q && !w2 && (bs == BGT_OFF || bs == BGT_GONE) && video_state() == VID_IDLE;
+      if (getenv("SB_REST_LOG")) {
+        static double logAt;
+        if (tn - logAt > 2) {
+          logAt = tn;
+          fprintf(stderr, "[rest] %d idle %.1f moved %.1f q %d w %d bgt %d vid %d splash %d\n", rest, app_idle(),
+                  tn - movedAt, q, w2, (int)bs, (int)video_state(), app_splash_done);
+        }
+      }
+      Uint32 since = SDL_GetTicks() - lastDrawTv;
+      if (rest && since < 33) {
+        SDL_WaitEventTimeout(NULL, (int)(33 - since));
+        if (SDL_GetTicks() - lastDrawTv < 33)
+          continue;
+      }
+      lastDrawTv = SDL_GetTicks();
+    }
+#endif
     Uint32 tCpu0 = SDL_GetTicks();
     text_frame_begin();
     app_tick(dt);
     splash_tick(dt);
     Uint32 tA = SDL_GetTicks();
     gfx_begin(player_live() ? RGBA(0, 0, 0, 0) : PAGE); /* the video plane shows through the transparent window */
+    if (!player_live())
+      app_page_draw();
     {
       static int bench = -2, benchCalls = 0;
       if (bench == -2) {

@@ -65,7 +65,7 @@
   "A trailer plays in the focused card after a few seconds": "Um trailer é reproduzido no cartão em foco após alguns segundos",
   "Try remuxing when the TV does not report HDR": "Tentar remux quando a TV não informa HDR",
   "A matching track from this add-on takes priority over subtitles in the file": "Uma faixa correspondente deste complemento tem prioridade sobre as legendas do arquivo",
-  "Include Origin's built-in subtitle results and sync references": "Incluir os resultados de legendas integrados do Origin e as referências de sincronização",
+  "Include Origin's built-in subtitle results and sync references": "Incluir os resultados de legendas integrados do Stremio e as referências de sincronização",
   "For You": "Para você",
   "Use your addons for previews?": "Usar seus complementos para as prévias?",
   "Previews from your addons can use up your rate limit on public services, and films may stop playing until it refills. Use this only with a self-hosted AIOStreams or a provider with no limit.": "As prévias dos seus complementos podem esgotar seu limite de requisições em serviços públicos, e os filmes podem parar de tocar até ele ser reposto. Use isto apenas com um AIOStreams hospedado por você ou um provedor sem limite.",

@@ -13,26 +13,15 @@
 #include <string.h>
 #include <math.h>
 
-/* The start screen, on Home's own page colour: the O of the name draws itself once round, like a loading ring, then
-   moves aside as "rigin" slides out from behind it. The word holds, still, until Home is complete; then the camera
-   flies through the O's hole and Home opens up inside it. No glow, no picture, no colour: the white of the app's
-   focus on the grey of its page. All of it is drawn: nothing to load. */
+/* The start screen: Stremio's logo on Stremio's page, until Home is complete; then it fades into Home. All of it is
+   drawn: nothing to load. */
 static int on, waitHome, gone, frames, calm;
 static double t0, cap, signedAt, firstDraw, lastDraw, worstGap, worstAt, animStart;
 static Timer1 out;
 static float frozen = -1, frozenX = -1;
 #define MIN_UP 0.9 /* the entrance fits inside this, so the app starts no later than it did */
-#define BG PAGE
-#define EXIT 0.55f /* the flight through the O into Home; Home is live under it from its first frame */
-#define ZOOM 36.0f /* how far: the hole ends wider than the screen's diagonal */
-#define WORD_PX 168
-/* the O of Onest Bold, measured (em): a circle 0.712 across, stroke 0.14, its centre 0.354 above the baseline, its
-   left edge 0.036 past the pen, "rigin" starting at its advance 0.773 */
-#define O_R 0.356f
-#define O_IN 0.216f
-#define O_MID 0.354f
-#define O_LSB 0.036f
-#define O_ADV 0.773f
+#define EXIT 0.45f /* the fade into Home; Home is live under it from its first frame */
+#define WORD_PX 96
 void splash_start(int waitForHome, double signedInAt) {
   int justSignedIn = signedInAt > 0;
   signedAt = signedInAt;
@@ -102,77 +91,58 @@ void splash_tick(float dt) {
 }
 
 
-/* part of a ring, a0 to a1 (radians, 0 = right, clockwise on screen), r0 to r1, with a soft edge of one surface
-   pixel inside and out (no multisampling on these GPUs) */
-static void arc_draw(float cx, float cy, float r0, float r1, float a0, float a1, uint32_t c) {
-  if (a1 <= a0 || r1 <= r0)
-    return;
-  float f = 1.2f / gfx_scale(), span = a1 - a0;
-  /* segments by the ring's size on the screen: a chord off the circle by no more than 0.15 of a pixel (a small ring,
-     the O in the word, needs about half of the 128 a huge one has when the camera flies through it) */
-  int full = 128, ph = form_touch();
-  if (ph) {
-    full = (int)(2 * 3.14159265f / sqrtf(1.2f / (r1 * gfx_scale() + 1))) + 1;
-    full = full < 24 ? 24 : full > 128 ? 128 : full;
-  }
-  int n = (int)(span / (2 * 3.14159265f) * full) + 2;
-  float rr[4] = { r0 - f > 0 ? r0 - f : 0, r0, r1, r1 + f };
-  uint32_t cc[4] = { col_alpha(c, 0), c, c, col_alpha(c, 0) };
-  float pc = cosf(a0), ps = sinf(a0);
-  for (int i = 1; i <= n; i++) {
-    float a = a0 + span * i / n, nc = cosf(a), ns = sinf(a);
-    for (int j = 0; j < 3; j++) {
-      if (ph && rr[j + 1] <= rr[j])
-        continue; /* (a disc has no inner soft edge) */
-      float px[4] = { cx + rr[j] * pc, cx + rr[j] * nc, cx + rr[j + 1] * nc, cx + rr[j + 1] * pc },
-            py[4] = { cy + rr[j] * ps, cy + rr[j] * ns, cy + rr[j + 1] * ns, cy + rr[j + 1] * ps };
-      uint32_t q[4] = { cc[j], cc[j], cc[j + 1], cc[j + 1] };
-      gfx_quad_pts(px, py, q);
-    }
-    pc = nc;
-    ps = ns;
-  }
+/* Stremio's mark: a diamond (a square stood on its corner, its corners rounded) in a gradient from violet at the top
+   to blue at the bottom, a white play triangle in it (stremio-web assets/images/logo.png). Drawn, nothing to load:
+   the rounded diamond is a smaller one grown by r on every side (its four edges as bands, its corners as discs). cx,
+   cy its centre, s its width corner to corner */
+#define MARK_TOP RGB(0x7b, 0x5b, 0xf5)
+#define MARK_BOT RGB(0x1b, 0x4f, 0xe3)
+static void quad4(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, uint32_t c0,
+                  uint32_t c1, uint32_t c2, uint32_t c3) {
+  float px[4] = { x0, x1, x2, x3 }, py[4] = { y0, y1, y2, y3 };
+  uint32_t c[4] = { c0, c1, c2, c3 };
+  gfx_quad_pts(px, py, c);
 }
-
-/* the word: its O (centre ox, oy) drawn `draw` of the way round from the top, "rigin" shown `rev` of the way out from
-   behind it. Returns the word's width */
-static float word_draw(float ox, float oy, int px, float draw, float rev, uint32_t c) {
-  float R = O_R * px, Ri = O_IN * px, top = -1.5707963f;
-  float wr = text_width("rigin", px, 700, 0), x = ox - R + (O_ADV - O_LSB) * px;
-  if (rev > 0) {
-    const SbLine *l = text_line("rigin", px, 700, 0, 0);
-    if (l) {
-      float y = oy + O_MID * px - l->baseline;
-      gfx_clip_push(ox, y - px, wr + 3 * px, 3 * px);
-      gfx_opacity_push(rev);
-      text_draw("rigin", x - (1 - rev) * 0.55f * wr, y, px, 700, c, 0, 0, ALIGN_LEFT);
-      gfx_opacity_pop();
-      gfx_clip_pop();
-    }
-    if (rev < 1)
-      gfx_circle(ox, oy, R - 0.5f, BG | 0xff000000u);
-  } /* the letters come out from behind the O: its disc hides them until they pass its rim */
-  if (draw >= 1)
-    arc_draw(ox, oy, Ri, R, 0, 2 * 3.14159265f, c);
-  else if (draw > 0) {
-    float e = top + draw * 2 * 3.14159265f, m = (R + Ri) / 2, h = (R - Ri) / 2;
-    arc_draw(ox, oy, Ri, R, top, e, c);
-    gfx_circle(ox + m * cosf(top), oy + m * sinf(top), h, c);
-    gfx_circle(ox + m * cosf(e), oy + m * sinf(e), h, c);
-  } /* (round ends while it draws; they meet when it closes) */
-  return x + wr - (ox - R);
+void stremio_mark_draw(float cx, float cy, float s, float a) {
+  float h = s / 2, r = s * 0.11f, d = h - r * 1.41421356f; /* the inner diamond's half-diagonal */
+  uint32_t top = col_alpha(MARK_TOP, a), bot = col_alpha(MARK_BOT, a), mid = col_mix(top, bot, 0.5f);
+  float o = r * 0.70710678f; /* r along an edge's normal, in x and y */
+  /* the corners of the inner diamond: top, right, bottom, left */
+  float tx = cx, ty = cy - d, rx = cx + d, ry = cy, bx = cx, by = cy + d, lx = cx - d, ly = cy;
+  quad4(tx, ty, rx, ry, bx, by, lx, ly, top, mid, bot, mid);
+  quad4(tx, ty, tx + o, ty - o, rx + o, ry - o, rx, ry, top, top, mid, mid); /* top right edge */
+  quad4(rx, ry, rx + o, ry + o, bx + o, by + o, bx, by, mid, mid, bot, bot); /* bottom right */
+  quad4(bx, by, bx - o, by + o, lx - o, ly + o, lx, ly, bot, bot, mid, mid); /* bottom left */
+  quad4(lx, ly, lx - o, ly - o, tx - o, ty - o, tx, ty, mid, mid, top, top); /* top left */
+  gfx_circle(tx, ty, r, top);
+  gfx_circle(rx, ry, r, mid);
+  gfx_circle(bx, by, r, bot);
+  gfx_circle(lx, ly, r, mid);
+  /* the play triangle, pointing right, its centre a little right of the diamond's */
+  float ph = s * 0.30f, pw = ph * 0.87f, px0 = cx - pw * 0.40f;
+  uint32_t w = WHITE_A((int)(255 * a));
+  quad4(px0, cy - ph / 2, px0 + pw, cy, px0 + pw, cy, px0, cy + ph / 2, w, w, w, w);
 }
-float splash_wordmark_draw(float x, float y, int px, uint32_t c) {
-  float R = O_R * px;
-  return word_draw(x + R, y + R, px, 1, 1, c);
+/* the mark and the word STREMIO after it, as in Stremio's logo; x, y its top left, px the word's size */
+#define WORD_TRACK 0.14f /* the word's letter spacing, in em */
+static float mark_size(int px) {
+  return px * 1.55f;
 }
 float splash_wordmark_width(int px) {
-  return (O_ADV - O_LSB) * px + text_width("rigin", px, 700, 0);
+  return mark_size(px) + px * 0.55f + text_width("STREMIO", px, 800, WORD_TRACK * px);
+}
+float splash_wordmark_draw(float x, float y, int px, uint32_t c) {
+  float m = mark_size(px), cy = y + m / 2;
+  stremio_mark_draw(x + m / 2, cy, m, ((c >> 24) & 255) / 255.0f);
+  float wx = x + m + px * 0.55f;
+  const SbLine *l = text_line("STREMIO", px, 800, WORD_TRACK * px, 0);
+  float ty = l ? cy - l->baseline + px * 0.36f : cy - px / 2.0f;
+  text_draw("STREMIO", wx, ty, px, 800, c, WORD_TRACK * px, 0, ALIGN_LEFT);
+  return splash_wordmark_width(px);
 }
 
 /* the size of the word: the TV's, and on a phone or a tablet the largest that leaves a margin of an eighth of the
-   canvas on each side (the TV's size is wider than a phone held upright). The width is measured, not guessed: a font's
-   widths do not scale exactly with its size */
+   canvas on each side. The width is measured, not guessed: a font's widths do not scale exactly with its size */
 static int word_px(void) {
   if (!form_touch())
     return WORD_PX;
@@ -186,11 +156,6 @@ static int word_px(void) {
   while (px > 24 && splash_wordmark_width(px) > room)
     px -= px > 60 ? 4 : 1;
   return px;
-}
-
-/* a flat band round a centre, r0 to r1 */
-static void band_draw(float cx, float cy, float r0, float r1, uint32_t c) {
-  arc_draw(cx, cy, r0, r1, 0, 2 * 3.14159265f, c);
 }
 
 void splash_draw(void) {
@@ -222,41 +187,17 @@ void splash_draw(void) {
     return;
   } /* right after signing in: the same loading carries on, no mark */
   float t = frozen >= 0 ? frozen : animStart > 0 ? (float)(app_now() - animStart) : 0;
+  /* Stremio's start: its logo in the middle of its page, fading and settling in (0 to 0.5 s), held until Home is
+     complete, then the whole screen fades into Home, the logo growing a little as it goes */
+  float in = ease_apply(EASE_OUT, t / 0.5f), outk = ease_apply(EASE_CSS_EASE, x);
   int px = word_px();
-  float R = O_R * px, Ri = O_IN * px, W = splash_wordmark_width(px), cy = SB_H / 2;
-  /* 1. the O draws itself round, at the centre of the screen (0 to 0.42 s) */
-  float draw = ease_apply(EASE_OUT, t / 0.42f);
-  /* 2. it moves to its place in the word and "rigin" slides out from behind it (0.3 to 0.78 s) */
-  float k = ease_apply(EASE_SNAP, (t - 0.30f) / 0.48f);
-  float ox = SB_W / 2 + k * (SB_W / 2 - W / 2 + R - SB_W / 2), oy = cy;
-  if (x <= 0) {
-    gfx_rect(0, 0, SB_W, SB_H, BG);
-    word_draw(ox, oy, px, draw, k, WHITE_A(255));
-    return;
-  }
-  /* 3. the way out: the scale grows by the same factor each moment, which reads as flying, not as a picture being
-     enlarged; the O comes to the middle of the screen as we go. Around the ring stays dark, the ring itself darkens
-     into it, and the dark in the hole clears first, so Home is what we fly into */
-  float Z = powf(ZOOM, powf(x, 1.5f)), m = ease_apply(EASE_IN_OUT, x), fx = ox + (SB_W / 2 - ox) * m,
-        fy = oy + (SB_H / 2 - oy) * m, hole = 1 - ease_apply(EASE_OUT, x / 0.22f),
-        dim = ease_apply(EASE_IN_OUT, (x - 0.1f) / 0.45f);
-  if (hole > 0)
-    band_draw(fx, fy, 0, Ri * Z, col_alpha(BG | 0xff000000u, hole));
-  band_draw(fx, fy, R * Z - 0.5f, 3000, BG | 0xff000000u);
-  band_draw(fx, fy, Ri * Z, R * Z, col_mix(WHITE_A(255), BG | 0xff000000u, dim));
-  {
-    float a = 1 - x / 0.16f;
-    if (a > 0) {
-      gfx_opacity_push(a);
-      gfx_scale_push(Z, Z, fx, fy);
-      gfx_offset_push(fx - ox, fy - oy);
-      const SbLine *l = text_line("rigin", px, 700, 0, 0);
-      if (l)
-        text_draw("rigin", ox - R + (O_ADV - O_LSB) * px, oy + O_MID * px - l->baseline, px, 700, WHITE_A(255), 0, 0,
-                  ALIGN_LEFT);
-      gfx_offset_pop();
-      gfx_scale_pop();
-      gfx_opacity_pop();
-    }
-  } /* (the rest of the word goes first, with the camera) */
+  float W = splash_wordmark_width(px), m = mark_size(px);
+  gfx_opacity_push(1 - outk);
+  gfx_rect(0, 0, SB_W, SB_H, PAGE);
+  app_page_draw();
+  float z = (0.94f + 0.06f * in) * (1 + 0.08f * outk);
+  gfx_scale_push(z, z, SB_W / 2, SB_H / 2);
+  splash_wordmark_draw(SB_W / 2 - W / 2, SB_H / 2 - m / 2, px, WHITE_A((int)(255 * in)));
+  gfx_scale_pop();
+  gfx_opacity_pop();
 }
