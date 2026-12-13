@@ -86,7 +86,7 @@ void remote_pad_reset(void) {
 }
 void lift_set_tilt(float x, float y, int on); /* ui/widgets.c: the focused card leans with the finger */
 static void tilt_from(float x, float y, int on) { /* how far the finger is from where the focus last stepped */
-  float dx = (x - pad.tx) / 0.12f, dy = (y - pad.ty) / 0.12f;
+  float dx = (x - pad.tx) / 0.10f, dy = (y - pad.ty) / 0.10f;
   lift_set_tilt(dx > 1 ? 1 : dx < -1 ? -1 : dx, dy > 1 ? 1 : dy < -1 ? -1 : dy, on);
 }
 int remote_pad_event(const SDL_Event *e) {

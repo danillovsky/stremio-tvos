@@ -14,7 +14,26 @@ Um app nativo de Stremio para o Apple TV, com a interface redesenhada no estilo 
 
 Você entra com a sua conta do Stremio e usa os seus addons. O app não hospeda nem indexa nenhum conteúdo: ele só toca os links que os seus addons devolvem.
 
+## Download
+
+<p align="center">
+  <a href="https://github.com/danillovsky/stremio-tvos/releases/latest/download/Stremio-tvOS.ipa">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Baixar%20o%20IPA-vers%C3%A3o%20mais%20nova-7B5BF5?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar o IPA (versão mais nova)" height="44">
+  </a>
+</p>
+
+Clique no botão e o arquivo `.ipa` baixa direto. Depois, siga a [instalação](#instalação).
+
+### Versões
+
+| Versão | Data | Novidades | Download |
+|---|---|---|---|
+| 3.2.1 | 13/12/2026 | Primeira versão: interface no estilo tvOS e Apple TV+, trackpad corrigido, legendas automáticas, Apple TV acordado no filme e mais leve no Apple TV HD | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos/Stremio-tvOS.ipa) |
+
+Notas completas de cada versão na página de [Releases](https://github.com/danillovsky/stremio-tvos/releases).
+
 ## Sumário
+- [Download](#download)
 - [O que tem de diferente](#o-que-tem-de-diferente)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
@@ -77,7 +96,7 @@ Todas as funções do Origin continuam. O que mudou foi a interface e o comporta
 
 ## Instalação
 
-Baixe o arquivo `.ipa` na página de [Releases](../../releases/latest).
+Baixe o arquivo `.ipa` pelo [botão de download](#download) ou pela [tabela de versões](#versões).
 
 Apps de fora da App Store precisam ser **assinados** com um certificado da Apple para abrir no Apple TV. Quanto tempo a instalação dura depende do certificado:
 
@@ -146,13 +165,20 @@ Cole esse endereço na área **Sources** (ou **Fontes**) do app de assinatura.
 
 ### Conferir o download
 
-Cada Release traz o arquivo `.sha256` junto do IPA. Para conferir que o IPA chegou inteiro e é o mesmo publicado aqui, rode no Terminal, na pasta do download:
+Não é obrigatório: o download direto já basta para instalar.
+
+<details>
+<summary>Para quem quer conferir que o IPA chegou inteiro (opcional)</summary>
+
+Cada Release traz o arquivo `.sha256` junto do IPA. No Mac, rode no Terminal, na pasta do download:
 
 ```bash
-shasum -a 256 -c io.github.betterstremio.origin_3.2.1_tvos.ipa.sha256
+shasum -a 256 Stremio-tvOS.ipa
 ```
 
-A resposta deve ser `OK`.
+O código que aparecer deve ser igual ao do arquivo `.sha256` da Release.
+
+</details>
 
 ## Limitações
 - **Não oficial.** A Stremio não dá suporte a este app. Problemas com ele devem ser relatados aqui, não para a Stremio nem para o Origin.

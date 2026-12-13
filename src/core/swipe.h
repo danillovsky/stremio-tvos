@@ -7,8 +7,8 @@
 #ifndef SB_SWIPE_H
 #define SB_SWIPE_H
 
-#define SW_GAP_MS 55 /* the least time between two steps handed out */
-#define SW_MAX_QUEUE 6 /* steps waiting at most: a long fast swipe stops at about this many more than it shows */
+#define SW_GAP_MS 70 /* the least time between two steps handed out */
+#define SW_MAX_QUEUE 3 /* steps waiting at most: a long fast swipe stops at about this many more than it shows */
 
 typedef struct {
   int down, dead; /* a finger is on it; the gesture was ended by a click (nothing more comes of it until the lift) */

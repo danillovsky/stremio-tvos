@@ -1441,7 +1441,7 @@ static void feat_done(Board *b) {
     b->bill = 1;
     if (b->rowIdx == 0 && !(b->n && b->rows[0].col)) {
       b->featOn = 1; /* the tab opens on its billboard, as Home does (unless the rows were already being browsed) */
-      b->billBtn = 0;
+      b->billBtn = -1;
     }
   }
   b->featIdx = 0;
@@ -1494,7 +1494,7 @@ static void ani_feat_fill(Board *b) {
     b->bill = 1;
     if (b->rowIdx == 0 && !(b->n && b->rows[0].col)) {
       b->featOn = 1;
-      b->billBtn = 0;
+      b->billBtn = -1;
     }
   }
   b->featIdx = 0;
@@ -2198,6 +2198,14 @@ static void bill_draw(Board *b) {
       gfx_hole(X, Y, W, H, 28, va);
   }
   gfx_ring(X, Y, W, H, 28, 2, WHITE_A(70));
+  { /* this build: the billboard itself focused (before its buttons): a white edge round it, eased in and out */
+    static Tween ringK;
+    int on = spotOn(b) && !topNav.active && b->billBtn < 0;
+    tween_to(&ringK, on ? 1 : 0, on ? 0.22f : 0.16f, EASE_OUT);
+    tween_tick(&ringK, app_dt());
+    if (ringK.v > 0.002f)
+      gfx_ring_out(X, Y, W, H, 28, 4, WHITE_A((int)(235 * ringK.v)));
+  }
   if (rtl)
     gfx_alpha_tex_uv(grad_tex(0), X + W * 0.35f, Y, W * 0.65f, H, RGB(10, 10, 11), 1, 0, 0, 1);
   else
@@ -2404,7 +2412,7 @@ static void spot_focus(int a, int c) {
   if (spotOn(b))
     return;
   b->featOn = 1;
-  b->billBtn = 0;
+  b->billBtn = -1;
   hero_soon(b, 150);
   feat_arm(b);
 }
@@ -2840,7 +2848,7 @@ static int board_key(Board *b, int k) {
     b->pointerBrowse = 0;
     if (spotk(b) && b->nfeat) {
       b->featOn = 1;
-      b->billBtn = 0;
+      b->billBtn = -1;
       feat_arm(b);
     }
     int first = first_visible_row(b, 0, 1);
@@ -2849,26 +2857,23 @@ static int board_key(Board *b, int k) {
     return 1;
   }
 #endif
-  if (spotOn(b) && lay0(b)) { /* the billboard: Play / More info; past them, the next or previous title */
-    if (k == K_RIGHT) {
-      if (b->billBtn == 0)
-        b->billBtn = 1;
-      else {
-        b->billBtn = 0;
-        feat_go(b, 1);
-      }
-      sound_focus();
-      return 1;
-    }
-    if (k == K_LEFT) {
-      if (b->billBtn == 1)
-        b->billBtn = 0;
+  if (spotOn(b) && lay0(b)) { /* this build: the billboard as a whole first (left / right: the titles, as Apple TV's
+                                 own); Down: its Play / More info; Down again: the rows */
+    if (k == K_RIGHT || k == K_LEFT) {
+      int d = k == K_RIGHT ? 1 : -1;
+      if (b->billBtn < 0)
+        feat_go(b, d);
       else
-        feat_go(b, -1);
+        b->billBtn = d > 0 ? 1 : 0;
       sound_focus();
       return 1;
     }
     if (k == K_DOWN) {
+      if (b->billBtn < 0) {
+        b->billBtn = 0;
+        sound_focus();
+        return 1;
+      }
       if (b->n) {
         int n = first_visible_row(b, 0, 1);
         spot_leave(b);
@@ -2878,6 +2883,11 @@ static int board_key(Board *b, int k) {
       return 1;
     }
     if (k == K_UP) {
+      if (b->billBtn >= 0) {
+        b->billBtn = -1;
+        sound_focus();
+        return 1;
+      }
       topnav_focus();
       return 1;
     }
@@ -2885,7 +2895,7 @@ static int board_key(Board *b, int k) {
       const Item *it = focused_of(b);
       if (!it)
         return 1;
-      if (b->billBtn == 1) {
+      if (b->billBtn != 0) { /* (the billboard as a whole: its page, as More info) */
         app_open_item(it);
         return 1;
       }
@@ -2989,7 +2999,7 @@ static int board_key(Board *b, int k) {
       hero_soon(b, 150);
     } else if (spotk(b) && b->nfeat) {
       b->featOn = 1;
-      b->billBtn = 0;
+      b->billBtn = -1;
       hero_soon(b, 150);
       feat_arm(b);
     } else
@@ -3008,7 +3018,7 @@ static int board_key(Board *b, int k) {
       int n = first_visible_row(b, 0, 1);
       b->rowIdx = n >= 0 ? n : 0;
       b->featOn = 1;
-      b->billBtn = 0;
+      b->billBtn = -1;
       hero_soon(b, 150);
       feat_arm(b);
     } /* Back from the rows: to the top, the billboard back in view, the focus going up to the bar (as Netflix) */
@@ -3372,7 +3382,7 @@ static void board_tick(float dt) {
             (lay0(b) && (pace_period() > 20 || bs == BGT_WAIT || bs == BGT_LOAD || bs == BGT_SHOW)))
           feat_arm(b); /* (its preview plays to the end before the billboard turns) */
         else {
-          if (lay0(b))
+          if (lay0(b) && b->billBtn > 0)
             b->billBtn = 0;
           feat_go(b, 1);
         }
@@ -4667,7 +4677,7 @@ void board_from_bar(void) {
   b->rowIdx = n >= 0 ? n : 0;
   if (spotk(b) && b->nfeat) {
     b->featOn = 1;
-    b->billBtn = 0;
+    b->billBtn = -1;
     feat_arm(b);
   }
   hero_soon(b, 150);

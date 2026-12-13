@@ -5,17 +5,17 @@
 /* every number is in widths of the touch surface (the speed, per second); chosen by feel and reasoned from the
    surface's size, not measured on a remote */
 #define DEAD 0.05f /* less than this is a rest or a tremor: no direction yet */
-#define FIRST 0.09f /* the travel of a light swipe that already moves one item */
-#define PITCH 0.17f /* travel for each further item, at a slow drag */
-#define PITCH_MIN 0.065f /* ... however fast */
+#define FIRST 0.11f /* the travel of a light swipe that already moves one item */
+#define PITCH 0.22f /* travel for each further item, at a slow drag */
+#define PITCH_MIN 0.11f /* ... however fast */
 #define V_SLOW 0.6f /* below this speed the pitch stays at PITCH */
-#define V_SCALE 1.1f /* each this much more speed shortens the pitch by one more PITCH's worth, up to PITCH_MIN */
+#define V_SCALE 1.6f /* each this much more speed shortens the pitch by one more PITCH's worth, up to PITCH_MIN */
 #define FLICK_MS 280 /* a short swipe that quick still counts, though it fell short of FIRST */
 #define FLICK_MIN 0.05f
-#define COAST_V 2.2f /* a lift this fast keeps going: one step more, and one for each COAST_STEP of speed after it */
+#define COAST_V 3.0f /* a lift this fast keeps going: one step more, and one for each COAST_STEP of speed after it */
 #define COAST_STEP 1.3f
-#define COAST_MAX 2
-#define GESTURE_MAX 14 /* steps one swipe can make, so a stroke across the whole surface does not run a page away */
+#define COAST_MAX 1
+#define GESTURE_MAX 8 /* steps one swipe can make, so a stroke across the whole surface does not run a page away */
 #define SPEED_MIN_MS \
   30 /* a stretch shorter than this gives no speed (a slow frame delivers moves with ~0 ms between them) */
 #define TURN 0.10f /* a turn without lifting: this much travel across the axis since the last headway along it ... */

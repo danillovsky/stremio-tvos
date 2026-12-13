@@ -865,13 +865,13 @@ void lift_end(unsigned long long key, float x, float y, float w, float h, float 
   LiftE *e = lift_find(key, 0);
   if (e && e->k.v > 0.002f && strcmp(store_get("posterShine", "true"), "false")) {
     float k = e->k.v;
-    gfx_rrect_v(x, y, w, h, r, WHITE_A((int)(24 * k)),
-                WHITE_A(0)); /* the glass: light from above, faint, in the shape itself */
-    /* this build: no pass across the card (a sweep stutters on the A8); a soft glare resting where the light falls,
-       moving with the lean of the finger on the remote, as Apple TV's own cards do */
+    gfx_rrect_v(x, y, w, h, r, WHITE_A((int)(12 * k)), WHITE_A(0)); /* the glass: a breath of light from above */
+    /* this build: Apple TV's own highlight, not a band across the card: a soft round light near the top that the
+       finger moves (resting finger: it sits still; a light stroke slides it; a full one moves the focus on) */
     if (e->on) {
-      float pos = 0.72f + tiltX * 0.35f, al = 64 + 26 * fabsf(tiltX);
-      gfx_glare(x, y, w, h, r, pos, WHITE_A((int)(al * k)));
+      float gw = w * 1.5f, gh = h * 0.95f, cx = x + w * (0.5f + tiltX * 0.42f), cy = y + h * (0.06f + tiltY * 0.30f),
+            al = 30 + 34 * fmaxf(fabsf(tiltX), fabsf(tiltY));
+      gfx_glow_round(cx - gw / 2, cy - gh / 2, gw, gh, WHITE_A((int)(al * k)), x, y, w, h, r);
     }
   }
   gfx_scale_pop();
