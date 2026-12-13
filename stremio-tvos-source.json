@@ -27,8 +27,8 @@
           "version": "3.2.1",
           "buildVersion": "3.2.1",
           "date": "2026-12-13",
-          "localizedDescription": "Destaque do Início com foco geral antes dos botões, trackpad do Siri Remote mais preciso e luz suave no card em foco que acompanha o dedo.",
-          "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos.2/Stremio-tvOS.ipa",
+          "localizedDescription": "Versão 1.0: interface no estilo tvOS e Apple TV+, Siri Remote mais preciso, legendas automáticas, Apple TV acordado no filme e mais leve no Apple TV HD.",
+          "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa",
           "size": 19812075,
           "minOSVersion": "15.0",
           "sha256": "b7c88d008fb7aeeb25c01d2ced56e6cdfc338a769740232ab65632221ec47e03"
@@ -36,8 +36,8 @@
       ],
       "version": "3.2.1",
       "versionDate": "2026-12-13",
-      "versionDescription": "Destaque do Início com foco geral antes dos botões, trackpad do Siri Remote mais preciso e luz suave no card em foco que acompanha o dedo.",
-      "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos.2/Stremio-tvOS.ipa",
+      "versionDescription": "Versão 1.0: interface no estilo tvOS e Apple TV+, Siri Remote mais preciso, legendas automáticas, Apple TV acordado no filme e mais leve no Apple TV HD.",
+      "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa",
       "size": 19812075,
       "minOSVersion": "15.0"
     }

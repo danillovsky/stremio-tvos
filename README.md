@@ -28,8 +28,7 @@ Clique no botão e o arquivo `.ipa` baixa direto. Depois, siga a [instalação](
 
 | Versão | Data | Novidades | Download |
 |---|---|---|---|
-| 3.2.1 (2) | 13/12/2026 | Destaque do Início com foco geral antes dos botões, trackpad mais preciso e luz suave no card que acompanha o dedo | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos.2/Stremio-tvOS.ipa) |
-| 3.2.1 | 13/12/2026 | Primeira versão: interface no estilo tvOS e Apple TV+, trackpad corrigido, legendas automáticas, Apple TV acordado no filme e mais leve no Apple TV HD | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos/Stremio-tvOS.ipa) |
+| 1.0 | 13/12/2026 | Primeira versão: interface no estilo tvOS e Apple TV+, destaque com trailer no Início, página do título como no Apple TV+, player limpo, legendas automáticas, Siri Remote mais preciso, Apple TV acordado no filme e mais leve no Apple TV HD | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa) |
 
 Notas completas de cada versão na página de [Releases](https://github.com/danillovsky/stremio-tvos/releases).
 
