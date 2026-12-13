@@ -180,7 +180,7 @@ typedef struct {
   int remRow, remIdx;
   double remAt;
   /* the cinematic Home: its billboard (the Top picks in feat[]), the button in focus on it, its picture crossfading */
-  int bill, cine, billBtn;
+  int bill, cine, billBtn, featDir; /* (featDir: this build, the side the last title came from) */
   unsigned recsVer;
   double tabReadyAt;
   int fy; /* Shows / Movies built from their For You page (else Cinemeta rows) */
@@ -499,8 +499,8 @@ static void row_set_def(Row *r, const CatalogDef *def) {
 static void slide_row_k(Row *r, int force) {
   float off = r->col > 0 ? r->col * step_of(r) : 0;
   if (force || !app_ptr_hold()) {
-    tween_to(&r->off, off, 0.18f, EASE_ROW);
-    tween_to(&r->pos, r->col > 0 ? (float)r->col : 0, 0.18f, EASE_ROW);
+    tween_to(&r->off, off, 0.34f, EASE_GLIDE); /* this build: a glide, not a jump (.18 s, front-loaded, read as one) */
+    tween_to(&r->pos, r->col > 0 ? (float)r->col : 0, 0.34f, EASE_GLIDE);
   }
   if (r->popCol != r->col) {
     r->popCol = r->col;
@@ -1533,6 +1533,7 @@ static void feat_go(Board *b, int step) {
   if (!n)
     return;
   b->featIdx = (b->featIdx + step + n) % n;
+  b->featDir = step > 0 ? 1 : -1;
   hero_soon(b, 1);
   feat_arm(b);
 }
@@ -1746,7 +1747,7 @@ static void hero_put(Board *b) {
   b->aheadDone = 0; /* Discover's layouts come and go with the content, while the hero is invisible */
   if (desc_ready(b, b->view.desc)) {
     b->fadeHold = 0;
-    tween_to(&b->heroA, 1, 0.20f, EASE_CSS_EASEOUT);
+    tween_to(&b->heroA, 1, 0.32f, EASE_CSS_EASEOUT);
   } else
     b->fadeHold = app_now() + 0.15; /* every line in the same fade */
 }
@@ -1755,7 +1756,7 @@ static void hero_apply(Board *b) {
     return;
   const Item *it = focused_of(b);
   if (!it) {
-    tween_to(&b->heroA, 0, 0.12f, EASE_CSS_EASEIN);
+    tween_to(&b->heroA, 0, 0.16f, EASE_CSS_EASEIN);
     b->heroSet = 0;
     const ColFolder *tf = tile_cur(b);
     if (b->cine || stremio_home(b))
@@ -1801,7 +1802,7 @@ static void hero_apply(Board *b) {
   b->heroPhase = HP_GATHER;
   b->heroT0 = app_now();
   b->fadeHold = 0;
-  tween_to(&b->heroA, 0, 0.12f, EASE_CSS_EASEIN);
+  tween_to(&b->heroA, 0, 0.16f, EASE_CSS_EASEIN);
   {
     char lu[512];
     logo_src(it, lu, sizeof lu);
@@ -1863,7 +1864,7 @@ static void hero_tick(Board *b, float dt) {
   double now = app_now(), el = now - b->heroT0;
   if (b->fadeHold > 0 && (now >= b->fadeHold || desc_ready(b, b->view.desc))) {
     b->fadeHold = 0;
-    tween_to(&b->heroA, 1, 0.20f, EASE_CSS_EASEOUT);
+    tween_to(&b->heroA, 1, 0.32f, EASE_CSS_EASEOUT);
   }
   if (b->heroPhase == HP_GATHER) {
     const Item *it = &b->hero;
@@ -1927,7 +1928,7 @@ static void hero_tick(Board *b, float dt) {
     b->heroPhase = HP_LATER_OUT;
     b->putAt = now + 0.14;
     b->fadeHold = 0;
-    tween_to(&b->heroA, 0, 0.12f, EASE_CSS_EASEIN);
+    tween_to(&b->heroA, 0, 0.16f, EASE_CSS_EASEIN);
     return;
   }
   if (b->heroPhase == HP_LATER_OUT && now >= b->putAt) {
@@ -2164,7 +2165,7 @@ static void bill_draw(Board *b) {
   gfx_opacity_push(a);
   /* the picture at the size it is drawn, from the largest there is (a TV short of memory: 1280 wide, scaled up); the
    * last one under it while the new fades in */
-  float k = clampf((float)((app_now() - b->billSwitch) / 0.45), 0, 1);
+  float k = clampf((float)((app_now() - b->billSwitch) / 0.65), 0, 1);
   GLuint cur = bill_art(b->billCur);
   if (cur && k >= 1 && b->nfeat > 1) {
     char nu[512];
@@ -2198,21 +2199,14 @@ static void bill_draw(Board *b) {
       gfx_hole(X, Y, W, H, 28, va);
   }
   gfx_ring(X, Y, W, H, 28, 2, WHITE_A(70));
-  { /* this build: the billboard itself focused (before its buttons): a white edge round it, eased in and out */
-    static Tween ringK;
-    int on = spotOn(b) && !topNav.active && b->billBtn < 0;
-    tween_to(&ringK, on ? 1 : 0, on ? 0.22f : 0.16f, EASE_OUT);
-    tween_tick(&ringK, app_dt());
-    if (ringK.v > 0.002f)
-      gfx_ring_out(X, Y, W, H, 28, 4, WHITE_A((int)(235 * ringK.v)));
-  }
   if (rtl)
     gfx_alpha_tex_uv(grad_tex(0), X + W * 0.35f, Y, W * 0.65f, H, RGB(10, 10, 11), 1, 0, 0, 1);
   else
     gfx_alpha_tex(grad_tex(0), X, Y, W * 0.65f, H, RGB(10, 10, 11));
   gfx_alpha_tex(grad_tex(1), X, Y, W, H, RGB(10, 10, 11));
   /* the words: logo (or name), facts, Play / More info; they fade between titles with the hero */
-  float ha = b->heroA.v, x = rtl ? X + W - 60 : X + 60, by = Y + H - 56 - 66;
+  float ha = b->heroA.v, x = (rtl ? X + W - 60 : X + 60) + b->featDir * 36 * (1 - ha) * (1 - ha),
+        by = Y + H - 56 - 66; /* this build: the words drift in from the side the title came from */
   int align = rtl ? ALIGN_RIGHT : ALIGN_LEFT;
   if (b->heroSet && ha > 0.002f) {
     HeroView *v = &b->view;
@@ -2230,8 +2224,12 @@ static void bill_draw(Board *b) {
     else if (dk == 1 && !v->wait)
       text_draw_wrapped(v->name, x, my - 22 - 2 * 72, 900, 2, 68, 700, WHITE_A(255), -1.2f, align, 72);
     float mx = x;
-    if (it->type[0]) { /* Movie / Series: a small outlined tag */
-      const char *tg = strcmp(it->type, "series") ? T("Movie") : T("Series tag");
+    const Item *ti = it; /* this build: the tag of the title the words show (they change a moment after the picture) */
+    for (int fi = 0; fi < b->nfeat && strcmp(ti->id, v->id); fi++)
+      if (!strcmp(b->feat[fi].id, v->id))
+        ti = &b->feat[fi];
+    if (ti->type[0]) { /* Movie / Series: a small outlined tag */
+      const char *tg = strcmp(ti->type, "series") ? T("Movie") : T("Series tag");
       if (!strcmp(tg, "Series tag"))
         tg = "Series"; /* (one series: its own word where the language has one) */
       float tw = text_width(tg, 18, 700, 0.6f) + 24, th = 30, ty = my + (mlh - th) / 2, tx = rtl ? x - tw : x;
@@ -4219,6 +4217,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
     int pv = r->col + (sd > 0 ? -1 : 1);
     sd = sd < 0 ? -sd : sd;
     sd = sd > 1 ? 1 : sd;
+    sd = sd * sd * (3 - 2 * sd); /* this build: the old title gives way softly at both ends of the glide */
     if (sd > 0.01f && pv >= 0 && pv < r->items.n) {
       int hp2;
       const CardPrep *cpv = row_prep(r, pv, 1, &hp2, NULL);

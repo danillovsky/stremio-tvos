@@ -1,10 +1,242 @@
-<p align="center"><img src="docs/tvos/icon.png" width="140" alt="Ícone"></p>
+<p align="center"><img src="docs/tvos/icon.png" width="140" alt="Icon"></p>
+
+**English** · [Português](#stremio-para-apple-tv-tvos)
+
+# Stremio for Apple TV (tvOS)
+
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Plataforma: tvOS 15+](https://img.shields.io/badge/tvOS-15%2B-7B5BF5)](#requirements)
+[![Download](https://img.shields.io/github/v/release/danillovsky/stremio-tvos?label=download&color=7B5BF5)](../../releases/latest)
+
+A native Stremio app for Apple TV, with its interface redesigned in the style of tvOS itself and Apple TV+.
+
+> **A study project: non-commercial and unofficial.** This app was made as a study, from a challenge. It is based on [Origin](https://github.com/betterstremio/origin), an open-source (GPL-3.0) client for Stremio accounts and addons. It is not distributed by Stremio, and the name is used only to say what it works with. Nothing is sold: the full source is here, and the IPA is free.
+
+![Home, with the large billboard and the rows](docs/tvos/home.jpg)
+
+You sign in with your Stremio account and use your own addons. The app does not host or index any content: it only plays the links your addons return.
+
+## Download
+
+<p align="center">
+  <a href="https://github.com/danillovsky/stremio-tvos/releases/latest/download/Stremio-tvOS.ipa">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Download%20the%20IPA-latest%20version-7B5BF5?style=for-the-badge&logo=apple&logoColor=white" alt="Download the IPA (latest version)" height="44">
+  </a>
+</p>
+
+Click the button and the `.ipa` file downloads directly. Then follow the [installation](#installation) steps.
+
+### Versions
+
+| Version | Date | What's new | Download |
+|---|---|---|---|
+| 1.0 | Dec 13, 2026 | First version: tvOS and Apple TV+ style interface, billboard with trailer on Home, Apple TV+ style title page, smooth transitions between titles, clean player, automatic subtitles, more precise Siri Remote, Apple TV stays awake during films, lighter on Apple TV HD | [Download IPA (19.8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa) |
+
+Full notes for each version are on the [Releases](https://github.com/danillovsky/stremio-tvos/releases) page.
+
+## Contents
+- [Download](#download)
+- [What's different](#whats-different)
+- [Requirements](#requirements)
+- [Installation](#installation)
+  - [Apps that sign the IPA](#apps-that-sign-the-ipa)
+  - [Add as a source](#add-as-a-source)
+  - [Verify the download](#verify-the-download)
+- [Limitations](#limitations)
+- [Build it yourself](#build-it-yourself)
+- [Contributing](#contributing)
+- [Credits and license](#credits-and-license)
+
+## What's different
+
+Every Origin feature is still there. What changed is the interface and how it behaves on Apple TV.
+
+### Interface
+- **Home in the style of Netflix and Apple TV+:**
+  - a large billboard at the top, with trailer, logo, type (Movie or Series), year, runtime, description and dots to move between titles;
+  - when you come down from the menu, the whole billboard is selected first: left and right move between titles, and down reaches Play and More info;
+  - Series and Movies each have their own billboard.
+- **Focused card:** opens wide with the trailer and the logo on top, and the rating, year and synopsis under the row.
+- **Smooth transitions between titles:** the row glides, and the old title cross-fades into the new one instead of jumping.
+- **Bigger posters**, easier to read from the couch.
+- **Continue Watching** with the title's name and description.
+- **Title page in the style of Apple TV+:**
+  - the trailer plays full screen in the background;
+  - the details sit small in the bottom corner;
+  - "Starring…" appears next to the buttons;
+  - swipe sideways to go to the next title in the row without going back.
+- **Quiet glass buttons**, with the white tvOS focus and no loud colors.
+- **Player redesigned in the tvOS style:**
+  - small, light buttons;
+  - an edge-to-edge progress bar;
+  - outlined quality badges (4K, HDR, Dolby, audio, subtitles).
+- **Typography:** Plus Jakarta Sans, Stremio's typeface, across the whole app.
+- **Screensaver** with just the films going by, no clock.
+
+![Title page](docs/tvos/titulo.jpg)
+
+### Remote and behavior
+- **Siri Remote trackpad fixed**, including the 1st-generation black remote:
+  - swiping without clicking moves through items, with precise steps;
+  - you can change direction without lifting your finger;
+  - the focused card has a soft light that follows your finger, as on Apple TV.
+- **Apple TV does not fall asleep in the middle of a film**, not even while it loads.
+- **Automatic subtitles:**
+  - a film dubbed in your language starts without subtitles;
+  - a film in another language turns subtitles on by itself in your language, already synced;
+  - the subtitles button just turns them on and off, and the full options are on a button next to it.
+- **Animations:** spring-based; the focused card grows and tilts a little with your finger, and tabs slide.
+- **No tutorials** every time it opens, and no rating notice at the start of a film.
+
+### Performance
+- When nothing moves, the app draws 30 frames per second instead of 60. Touch the remote and it is back to 60 at once.
+- Image memory is capped on Apple TV HD (2 GB), so the system does not close the app.
+
+![Player](docs/tvos/player.jpg)
+
+## Requirements
+- Apple TV HD or Apple TV 4K, with tvOS 15 or later.
+- A Mac or PC on the same Wi-Fi network as the Apple TV, to install it.
+- A Stremio account with your addons.
+
+## Installation
+
+Download the `.ipa` file with the [download button](#download) or from the [versions table](#versions).
+
+Apps from outside the App Store must be **signed** with an Apple certificate to open on Apple TV. How long an install lasts depends on the certificate:
+
+| Certificate | Cost | Valid for |
+|---|---|---|
+| Regular Apple ID | free | 7 days (then just reinstall) |
+| Paid certificate service | about US$ 10 to 25 | about 1 year |
+| Apple Developer account | US$ 99 per year | 1 year |
+
+### Apps that sign the IPA
+
+Apple TV has no browser or installer of its own, so the IPA is signed and sent from a computer.
+
+| App | Runs on | Note |
+|---|---|---|
+| [Sideloadly](https://sideloadly.io) | Mac and Windows | The simplest. Tested in this project, on an Apple TV HD. |
+| [Xcode](https://developer.apple.com/xcode/) | Mac | Apple's official way, through the Devices window. |
+| [AltStore Classic](https://altstore.io) + AltServer | Mac and Windows | Accepts this project's [source](#add-as-a-source). Not tested on Apple TV. |
+
+Apps that sign on the iPhone itself (Feather, ESign, Scarlet) install on the iPhone, not on Apple TV.
+
+The most common ways are below, from the easiest to the longest-lasting.
+
+### Option 1: Sideloadly with your Apple ID (free, lasts 7 days)
+
+[Sideloadly](https://sideloadly.io) signs the IPA with your own Apple ID and installs it over the network.
+
+1. **Install Sideloadly** on your Mac or Windows PC.
+   - On Windows, also install iTunes and iCloud downloaded from Apple's website, not the Microsoft Store versions.
+2. **Pair the Apple TV:**
+   - keep the computer and the Apple TV on the same Wi-Fi network;
+   - on Apple TV, open **Settings > Remotes and Devices > Remote App and Devices** and leave that screen open;
+   - on a Mac, if needed, pair through **Xcode > Window > Devices and Simulators**, with the code shown on the TV.
+3. **Install:**
+   - open Sideloadly and pick the Apple TV in the device list;
+   - drag the `.ipa` file into the window;
+   - sign in with your Apple ID and click **Start**.
+4. The app appears on the Apple TV home screen as **Stremio**.
+
+With a free Apple ID, the signature lasts **7 days**. After that the app stops opening; just repeat step 3. Your data and sign-in stay. Apple also limits a free account to 3 apps installed this way.
+
+> Tip: if Sideloadly complains about the app identifier, turn on the *bundle ID* change in the advanced options. The app works the same.
+
+### Option 2: Xcode (free, lasts 7 days)
+If you already use Xcode, sign in with your Apple ID in **Xcode > Settings > Accounts**. Then install the signed IPA through the **Devices and Simulators** window. It lasts as long as option 1.
+
+### Option 3: Apple Developer account (US$ 99 per year)
+With the [Apple Developer Program](https://developer.apple.com/programs/), the signature lasts **1 year**. Use Sideloadly or Xcode the same way, signed in with the developer account. It is the most stable option if you don't want to reinstall every week.
+
+### Option 4: paid certificate services (about 1 year)
+Some services register your device on one of their developer accounts and sell a certificate that lasts about 1 year. Prices are around US$ 10 to US$ 25. With the certificate, you sign the IPA in Sideloadly and the app lasts much longer than 7 days.
+
+Before paying, check:
+- that the service **signs Apple TV (tvOS) apps**, because many only handle iPhone and iPad;
+- the service's reviews, because these are third-party companies and Apple can revoke certificates.
+
+### Add as a source
+
+This repository has an AltStore-format source that lists the latest version with its link, size and SHA-256. Signing apps that accept sources show the app and download the IPA directly from it:
+
+```
+https://raw.githubusercontent.com/danillovsky/stremio-tvos/main/stremio-tvos-source.json
+```
+
+Paste this address in the **Sources** area of your signing app.
+
+### Verify the download
+
+This is optional: the direct download is enough to install.
+
+<details>
+<summary>To check that the IPA arrived intact (optional)</summary>
+
+Each Release includes a `.sha256` file next to the IPA. On a Mac, run this in Terminal, in the download folder:
+
+```bash
+shasum -a 256 Stremio-tvOS.ipa
+```
+
+The code it prints should match the one in the Release's `.sha256` file.
+
+</details>
+
+## Limitations
+- **Unofficial.** Stremio does not support this app. Report problems with it here, not to Stremio or to Origin.
+- **Same identifier as Origin** (`io.github.betterstremio.origin`): if you already have the official Origin on your Apple TV, this app replaces it. To keep both, change the *bundle ID* in Sideloadly.
+- **Torrents don't play on tvOS.** Use addons that return direct or debrid links.
+- **Nuvio, Trakt and TMDB sign-in:** the keys for these services stay with Origin's maintainers and are not in this build. Signing in with a Stremio account works normally.
+- **No automatic updates:** the app does not update itself. Download the new IPA from Releases and install it over the old one.
+
+## Build it yourself
+
+You need a Mac with Xcode and the tvOS SDK.
+
+```bash
+# 1. Download and build the libraries for tvOS (only once)
+bash tools/apple/build-deps.sh tvos
+
+# 2. Build the app and create the IPA in dist/
+BUILD_ROOT=$HOME/obuild/origin bash packaging/tvos/pack.sh
+```
+
+If the code is in a folder synced with iCloud (such as Documents), keep `BUILD_ROOT` outside it. iCloud breaks the files' signatures.
+
+For the Apple TV simulator:
+
+```bash
+TVOS_SLICE=simulator OUT=$HOME/obuild/origin/sim BUILD_ROOT=$HOME/obuild/origin-sim bash packaging/tvos/pack.sh
+```
+
+More details in [docs/building.md](docs/building.md). Origin's original README is in [docs/ORIGIN-README.md](docs/ORIGIN-README.md).
+
+## Contributing
+
+Suggestions and fixes are welcome. Open an [issue](../../issues) with:
+- your Apple TV model and tvOS version;
+- what you did, what you expected and what happened;
+- a photo of the screen, if you can.
+
+Pull requests are welcome too, as long as they follow the GPL-3.0 license.
+
+## Credits and license
+- **[Origin](https://github.com/betterstremio/origin)**, by betterstremio: the base of this app (C, SDL2, libmpv).
+- **[Stremio](https://www.stremio.com)**: the reference look and the addon ecosystem.
+- **[Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans)**: SIL Open Font License (see `assets/fonts/PLUS-JAKARTA-SANS-LICENSE.txt`).
+
+Stremio is a trademark of SmartCode OOD. This study project is not affiliated with, endorsed or sponsored by Stremio or SmartCode OOD. The name only says what the app works with.
+
+Distributed under the **GNU GPL-3.0**, the same license as Origin (see [LICENSE](LICENSE)). Anyone can study, modify and redistribute it, as long as they keep the same license and publish the source.
+
+---
+
+[English](#stremio-for-apple-tv-tvos) · **Português**
 
 # Stremio para Apple TV (tvOS)
-
-[![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue.svg)](LICENSE)
-[![Plataforma: tvOS 15+](https://img.shields.io/badge/tvOS-15%2B-7B5BF5)](#requisitos)
-[![Download](https://img.shields.io/github/v/release/danillovsky/stremio-tvos?label=download&color=7B5BF5)](../../releases/latest)
 
 Um app nativo de Stremio para o Apple TV, com a interface redesenhada no estilo do próprio tvOS e do Apple TV+.
 
@@ -14,7 +246,7 @@ Um app nativo de Stremio para o Apple TV, com a interface redesenhada no estilo 
 
 Você entra com a sua conta do Stremio e usa os seus addons. O app não hospeda nem indexa nenhum conteúdo: ele só toca os links que os seus addons devolvem.
 
-## Download
+## Baixar
 
 <p align="center">
   <a href="https://github.com/danillovsky/stremio-tvos/releases/latest/download/Stremio-tvOS.ipa">
@@ -28,12 +260,12 @@ Clique no botão e o arquivo `.ipa` baixa direto. Depois, siga a [instalação](
 
 | Versão | Data | Novidades | Download |
 |---|---|---|---|
-| 1.0 | 13/12/2026 | Primeira versão: interface no estilo tvOS e Apple TV+, destaque com trailer no Início, página do título como no Apple TV+, player limpo, legendas automáticas, Siri Remote mais preciso, Apple TV acordado no filme e mais leve no Apple TV HD | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa) |
+| 1.0 | 13/12/2026 | Primeira versão: interface no estilo tvOS e Apple TV+, destaque com trailer no Início, página do título como no Apple TV+, transições suaves entre os títulos, player limpo, legendas automáticas, Siri Remote mais preciso, Apple TV acordado no filme e mais leve no Apple TV HD | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa) |
 
 Notas completas de cada versão na página de [Releases](https://github.com/danillovsky/stremio-tvos/releases).
 
 ## Sumário
-- [Download](#download)
+- [Download](#baixar)
 - [O que tem de diferente](#o-que-tem-de-diferente)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
@@ -52,8 +284,10 @@ Todas as funções do Origin continuam. O que mudou foi a interface e o comporta
 ### Interface
 - **Início no estilo Netflix e Apple TV+:**
   - um destaque grande no topo, com trailer, logo, tipo (Filme ou Série), ano, duração, descrição e bolinhas para passar entre os títulos;
+  - ao descer do menu, o destaque inteiro fica selecionado primeiro: para os lados você passa os títulos, e para baixo chega em Reproduzir e Mais informações;
   - Séries e Filmes têm o seu próprio destaque.
 - **Card em foco:** abre largo com o trailer e o logo por cima, e a nota, o ano e a sinopse embaixo da fileira.
+- **Transições suaves entre títulos:** a fileira desliza, e o título antigo se mistura ao novo em vez de dar um salto.
 - **Pôsteres maiores**, mais fáceis de ler do sofá.
 - **Continuar assistindo** com o nome e a descrição do título.
 - **Página do filme no estilo Apple TV+:**
@@ -73,8 +307,9 @@ Todas as funções do Origin continuam. O que mudou foi a interface e o comporta
 
 ### Controle e comportamento
 - **Trackpad do Siri Remote corrigido**, inclusive no controle preto de 1ª geração:
-  - deslizar sem clicar anda pelos itens;
-  - dá para mudar de direção sem tirar o dedo.
+  - deslizar sem clicar anda pelos itens, com passos precisos;
+  - dá para mudar de direção sem tirar o dedo;
+  - o card em foco tem uma luz suave que acompanha o dedo, como no Apple TV.
 - **O Apple TV não dorme no meio do filme**, nem enquanto carrega.
 - **Legendas automáticas:**
   - filme dublado no seu idioma: começa sem legenda;
@@ -96,7 +331,7 @@ Todas as funções do Origin continuam. O que mudou foi a interface e o comporta
 
 ## Instalação
 
-Baixe o arquivo `.ipa` pelo [botão de download](#download) ou pela [tabela de versões](#versões).
+Baixe o arquivo `.ipa` pelo [botão de download](#baixar) ou pela [tabela de versões](#versões).
 
 Apps de fora da App Store precisam ser **assinados** com um certificado da Apple para abrir no Apple TV. Quanto tempo a instalação dura depende do certificado:
 

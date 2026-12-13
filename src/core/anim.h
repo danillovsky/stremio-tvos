@@ -18,7 +18,8 @@ typedef enum {
   EASE_STD /* (.4,0,.2,1) */,
   EASE_CSS_EASEIN,
   EASE_WEB /* (.2,.8,.2,1) */,
-  EASE_CSS_IO /* CSS 'ease-in-out' (.42,0,.58,1) */
+  EASE_CSS_IO /* CSS 'ease-in-out' (.42,0,.58,1) */,
+  EASE_GLIDE /* this build: (.22,.61,.36,1), tvOS's own glide between titles: the move spread over its whole time */
 } Ease;
 static inline float ease_bezier(float x1, float y1, float x2, float y2, float x);
 
@@ -54,6 +55,8 @@ static inline float ease_apply(Ease e, float x) {
     return ease_bezier(0, 0, .58f, 1, x);
   case EASE_ROW:
     return ease_bezier(.25f, 1, .5f, 1, x);
+  case EASE_GLIDE:
+    return ease_bezier(.22f, .61f, .36f, 1, x);
   case EASE_SNAP:
     return ease_bezier(.23f, 1, .32f, 1, x);
   case EASE_STD:

@@ -29,16 +29,16 @@
           "date": "2026-12-13",
           "localizedDescription": "Versão 1.0: interface no estilo tvOS e Apple TV+, Siri Remote mais preciso, legendas automáticas, Apple TV acordado no filme e mais leve no Apple TV HD.",
           "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa",
-          "size": 19812075,
+          "size": 19812889,
           "minOSVersion": "15.0",
-          "sha256": "b7c88d008fb7aeeb25c01d2ced56e6cdfc338a769740232ab65632221ec47e03"
+          "sha256": "7bdb2decf35719f76573cdc8cbd61aa75a871bb1d646d5880b83ec8049486d6d"
         }
       ],
       "version": "3.2.1",
       "versionDate": "2026-12-13",
       "versionDescription": "Versão 1.0: interface no estilo tvOS e Apple TV+, Siri Remote mais preciso, legendas automáticas, Apple TV acordado no filme e mais leve no Apple TV HD.",
       "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa",
-      "size": 19812075,
+      "size": 19812889,
       "minOSVersion": "15.0"
     }
   ],
