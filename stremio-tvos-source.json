@@ -27,18 +27,18 @@
           "version": "3.2.1",
           "buildVersion": "3.2.1",
           "date": "2026-12-13",
-          "localizedDescription": "Primeira versão: interface redesenhada, trackpad do Siri Remote corrigido, legendas automáticas, Apple TV acordado no filme e otimização para o Apple TV HD.",
-          "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos/io.github.betterstremio.origin_3.2.1_tvos.ipa",
-          "size": 19812279,
+          "localizedDescription": "Destaque do Início com foco geral antes dos botões, trackpad do Siri Remote mais preciso e luz suave no card em foco que acompanha o dedo.",
+          "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos.2/Stremio-tvOS.ipa",
+          "size": 19812075,
           "minOSVersion": "15.0",
-          "sha256": "86cb5e4a6e29d173e98457f5aedd2f9536eaa3dc2b94004667bc4a9cbe768cde"
+          "sha256": "b7c88d008fb7aeeb25c01d2ced56e6cdfc338a769740232ab65632221ec47e03"
         }
       ],
       "version": "3.2.1",
       "versionDate": "2026-12-13",
-      "versionDescription": "Primeira versão: interface redesenhada, trackpad do Siri Remote corrigido, legendas automáticas, Apple TV acordado no filme e otimização para o Apple TV HD.",
-      "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos/io.github.betterstremio.origin_3.2.1_tvos.ipa",
-      "size": 19812279,
+      "versionDescription": "Destaque do Início com foco geral antes dos botões, trackpad do Siri Remote mais preciso e luz suave no card em foco que acompanha o dedo.",
+      "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v3.2.1-tvos.2/Stremio-tvOS.ipa",
+      "size": 19812075,
       "minOSVersion": "15.0"
     }
   ],
