@@ -430,7 +430,10 @@ static struct {
   Nudge nudge;
   Hl hc, ho, hp;
   Tween catsY, optsY, pickY, pkA, pkX, loA;
-  double enterAt, optsAt, pickAt, keysAt;
+  double enterAt, optsAt, keysAt;
+#ifndef SB_TVOS_REPO
+  double pickAt;
+#endif
   int optsDir, keysZone;
   /* the layout (measured when something changes, never per frame) */
   int dirty;
@@ -774,6 +777,8 @@ static int about_opts(void) {
 #if SB_UPDATE_HANDOFF
     set_act(s, "__upd", T1("Install version {v}", "v", av),
             update_msg()[0] ? update_msg() : T("Opens it in AltStore or SideStore, or in your browser"));
+#elif defined(SB_TVOS_REPO)
+    set_act(s, "__upd", T1("Version {v} is available", "v", av), T("Scan to open this release on GitHub"));
 #elif SB_UPDATE_BY_SIDELOAD
     set_act(s, "__upd", T1("Version {v} is available", "v", av),
             T("Install the new version the same way you installed this one"));
@@ -788,20 +793,27 @@ static int about_opts(void) {
   }
   {
     Setting *s = &supS[n++];
+#ifdef SB_TVOS_REPO
+    const char *source = T("Checks this project's GitHub releases");
+#else
+    const char *source = "";
+#endif
     set_act(s, "__check", T("Check for updates"),
             st == UPD_CHECKING ? T("Checking for updates…")
             : st == UPD_ERROR  ? T("Could not check for updates")
             : av               ? T1("Version {v} is available", "v", av)
             : st == UPD_NONE   ? T("You have the latest version")
-                               : "");
+                               : source);
     s->raw = 1;
   }
   set_s(&supS[n++], "updAuto", "Check for updates automatically",
         "When the app starts and every 6 hours. Off: only when you choose Check for updates", OO, 2, "true");
   set_act(&supS[n++], "__logs", "Share logs", "Share the code and describe the issue");
+#ifndef SB_TVOS_REPO
   if (welcome_support_url()[0])
     set_act(&supS[n++], "__support", "Support the project",
             "A coffee keeps it going. A star helps others find it"); /* its codes in view (sized as if last) */
+#endif
   set_s(&supS[n++], "nerdStats", "Stats for nerds", "Memory, storage and frame times in a corner of the screen", OO, 2,
         "false"); /* under it: the list scrolls to it */
   {
@@ -1440,9 +1452,14 @@ static void build(void) {
     { "", "Log out", "set_out", "", NULL, acctS, 1, 1 }
   };
   ncat = 0;
-  for (int i = 0; i < NCAT; i++)
+  for (int i = 0; i < NCAT; i++) {
+#ifdef SB_TVOS_REPO
+    if (c[i].opts == lookS)
+      continue;
+#endif
     if (c[i].opts != keyS || nk)
       cats[ncat++] = c[i];
+  }
   play_layout();
   S.dirty = 1;
   best_caps_probe(caps_known, NULL); /* (the Dolby Vision row, once the TV has said) */
@@ -2074,6 +2091,17 @@ static void layout(void) {
 
 /* ---- the highlight ---- */
 #define SUBIN 52.0f /* a sub-setting: set in under the one it belongs to */
+#ifdef SB_TVOS_REPO
+#define SETTINGS_FOCUS_DUR 0.11f
+#define SETTINGS_SCROLL_DUR 0.14f
+#define SETTINGS_PICK_FADE 0.13f
+#define SETTINGS_PICK_SLIDE 0.16f
+#else
+#define SETTINGS_FOCUS_DUR 0.24f
+#define SETTINGS_SCROLL_DUR 0.22f
+#define SETTINGS_PICK_FADE 0.22f
+#define SETTINGS_PICK_SLIDE 0.26f
+#endif
 static float hlIn; /* the inset of the row the highlight goes to (set before hl_to) */
 static uint32_t hl_col(const Hl *p) {
   return p->ct.on ? col_mix(p->from, p->to, ease_apply(EASE_CSS_EASE, timer_x(&p->ct))) : p->to;
@@ -2088,16 +2116,16 @@ static void hl_to(Hl *p, float y, float h, int on, uint32_t col) {
       tween_set(&p->h, h);
       tween_set(&p->in, hlIn);
     } else {
-      tween_to(&p->y, y, 0.24f, EASE_SNAP);
-      tween_to(&p->h, h, 0.24f, EASE_SNAP);
-      tween_to(&p->in, hlIn, 0.24f, EASE_SNAP);
+      tween_to(&p->y, y, SETTINGS_FOCUS_DUR, EASE_SNAP);
+      tween_to(&p->h, h, SETTINGS_FOCUS_DUR, EASE_SNAP);
+      tween_to(&p->in, hlIn, SETTINGS_FOCUS_DUR, EASE_SNAP);
     }
   }
   if (col != p->to) {
     p->from = snap || p->a.v <= 0.001f ? col : hl_col(p);
     p->to = col;
     if (p->from != col)
-      timer_start(&p->ct, 0.2f);
+      timer_start(&p->ct, fminf(SETTINGS_FOCUS_DUR, 0.2f));
   }
 }
 static void hl_tick(Hl *p, float dt) {
@@ -2213,10 +2241,12 @@ static void open_pick(void) {
     if (choice_selected(o, j, cur))
       S.pick = j;
   S.zone = 2;
-  tween_to(&S.pkA, 1, 0.22f, EASE_CSS_EASE);
-  tween_to(&S.pkX, 1, 0.26f, EASE_SNAP);
+  tween_to(&S.pkA, 1, SETTINGS_PICK_FADE, EASE_CSS_EASE);
+  tween_to(&S.pkX, 1, SETTINGS_PICK_SLIDE, EASE_SNAP);
   tween_set(&S.pickY, 0);
+#ifndef SB_TVOS_REPO
   S.pickAt = app_now();
+#endif
   memset(&S.hp, 0, sizeof S.hp);
 }
 static void close_pick(void) {
@@ -2227,8 +2257,8 @@ static void close_pick(void) {
   S.zone = S.quick ? 0 : 1;
   S.quick = 0;
   S.pick = -1;
-  tween_to(&S.pkA, 0, 0.22f, EASE_CSS_EASE);
-  tween_to(&S.pkX, 0, 0.26f, EASE_SNAP);
+  tween_to(&S.pkA, 0, SETTINGS_PICK_FADE, EASE_CSS_EASE);
+  tween_to(&S.pkX, 0, SETTINGS_PICK_SLIDE, EASE_SNAP);
 }
 static void back_from_pick(void) {
   if (languageAll)
@@ -2361,7 +2391,11 @@ static int key(int k) {
       wnBtn = 0;
     else {
       if (k == K_OK)
+#ifdef SB_TVOS_REPO
+        update_open_releases();
+#else
         welcome_show_whatsnew();
+#endif
       else if (k == K_DOWN)
         wnBtn = 0;
       else if (k == K_LEFT || k == K_BACK) {
@@ -2615,7 +2649,7 @@ static void tick(float dt) {
 #if SB_PRECISE_POINTER_NAV
   if (!(pointerScroll & SCROLL_CATEGORIES))
 #endif
-    tween_to(&S.catsY, -cy, 0.22f, EASE_CSS_EASE);
+    tween_to(&S.catsY, -cy, SETTINGS_SCROLL_DUR, EASE_CSS_EASE);
   hl_to(&S.hc, S.catY[S.cat], 64, 1, S.zone == 0 ? SET_FOCUS : WHITE_A(46));
   tween_to(&S.loA, S.zone == 0 && cats[S.cat].out ? 0.25f : 1, 0.22f, EASE_CSS_EASE);
   int oz = S.zone != 0 && S.cat == S.shown && S.idx < S.optN;
@@ -2635,7 +2669,7 @@ static void tick(float dt) {
   if (pointerScroll & SCROLL_OPTIONS)
     oy = fminf(-S.optsY.v, fmaxf(0, S.optTot - CLH));
 #endif
-  tween_to(&S.optsY, -oy, 0.22f, EASE_CSS_EASE);
+  tween_to(&S.optsY, -oy, SETTINGS_SCROLL_DUR, EASE_CSS_EASE);
   if (S.zone != 1)
     wnBtn = 0;
   hlIn = oz && S.idx < cats[S.cat].n && cats[S.cat].opts[S.idx].sub ? SUBIN : 0;
@@ -2656,7 +2690,7 @@ static void tick(float dt) {
 #if SB_PRECISE_POINTER_NAV
     if (!(pointerScroll & SCROLL_CHOICES))
 #endif
-      tween_to(&S.pickY, -py, 0.22f, EASE_SNAP);
+      tween_to(&S.pickY, -py, SETTINGS_SCROLL_DUR, EASE_SNAP);
     hl_to(&S.hp, S.pick * 72.0f, 68, 1, SET_FOCUS);
   }
 }
@@ -2967,7 +3001,11 @@ static void wn_focus(int a, int b) {
 static void wn_act(int a, int b) {
   (void)a;
   (void)b;
+#ifdef SB_TVOS_REPO
+  update_open_releases();
+#else
   welcome_show_whatsnew();
+#endif
 }
 static void preview_about(float x, float y, float w) {
   int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT;
@@ -2985,10 +3023,15 @@ static void preview_about(float x, float y, float w) {
   const char *stt = av                   ? T1("Version {v} is available", "v", av)
                     : st == UPD_CHECKING ? T("Checking for updates…")
                     : st == UPD_ERROR    ? T("Could not check for updates")
-                                         : T("Up to date");
+                    : st == UPD_NONE    ? T("Up to date")
+                                         : T("Check for updates");
   float sh = 16 + text_line_height(26), bh = text_line_height(46) + 4 + text_line_height(28) + 14 + sh, hd = about_hd(),
         ty = y + 28 + hd / 2 - bh / 2, tx = rtl ? ix - 30 : ix + AB_ICO + 30;
+#ifdef SB_TVOS_REPO
+  text_draw(T("Stremio for Apple TV"), tx, ty, 46, 800, WHITE_A(255), -0.8f, 0, al);
+#else
   text_draw("Stremio", tx, ty, 46, 800, WHITE_A(255), -0.8f, 0, al);
+#endif
   ty += text_line_height(46) + 4;
   text_draw(T1("Version {v}", "v", update_current()[0] ? update_current() : "…"), tx, ty, 28, 500, WHITE_A(200), 0, 0,
             al);
@@ -2998,7 +3041,11 @@ static void preview_about(float x, float y, float w) {
   text_draw(stt, sx + 20, ty + sh / 2 - text_line_height(26) / 2.0f, 26, 700, av ? ACC_FG : WHITE_A(230), 0, 0,
             ALIGN_LEFT);
   {
+#ifdef SB_TVOS_REPO
+    const char *wl = T("GitHub Releases");
+#else
     const char *wl = T("What\xe2\x80\x99s new");
+#endif
     float ww = 40 + 26 + 10 + text_width(wl, 26, 700, 0), wx = rtl ? sx - 14 - ww : sx + sw + 14;
     int f = wnBtn; /* the version's page again */
     if (f) {
@@ -3637,7 +3684,11 @@ static void draw(void) {
 #if SB_PRECISE_POINTER_NAV
       hit_add(cx, S.catY[i], CATW, 64, settings_hover, settings_click, i, SCROLL_CATEGORIES);
 #else
+    {
       hit_add(cx, S.catY[i], CATW, 64, cat_focus, NULL, i, 0);
+      if (S.zone == 0)
+        hit_native_last(f);
+    }
 #endif
 #if SB_PRECISE_POINTER_NAV
     if (S.zone != 2 && i != S.cat && app_ptr_hovers(settings_hover, i))
@@ -3675,7 +3726,7 @@ static void draw(void) {
       float in = S.ho.in.v;
       hl_draw(&S.ho, app_rtl() ? clx : clx + in, CLW - in, 0);
     }
-    float ot = since(S.optsAt), oe = ot < 0.24f ? ease_apply(EASE_SNAP, ot / 0.24f)
+    float ot = since(S.optsAt), oe = ot < SETTINGS_FOCUS_DUR ? ease_apply(EASE_SNAP, ot / SETTINGS_FOCUS_DUR)
                                                 : 1; /* the settings come in from the side the focus moved to */
     if (oe < 1) {
       gfx_opacity_push(oe);
@@ -3703,7 +3754,11 @@ static void draw(void) {
 #if SB_PRECISE_POINTER_NAV
         hit_act(clx, ry, CLW, S.optH[i], settings_click, i, SCROLL_OPTIONS);
 #else
+      {
         hit_add(clx, ry, CLW, S.optH[i], opt_focus, NULL, i, 0);
+        if (S.zone == 1)
+          hit_native_last(f);
+      }
 #endif
       float nx = f && S.zone == 1 ? nudge_x(&S.nudge) : 0, ny = f && S.zone == 1 ? nudge_y(&S.nudge) : 0;
       draw_row(&c->opts[i], i, clx, ry, S.optH[i], f, nx, ny);
@@ -3743,21 +3798,31 @@ static void draw(void) {
     gfx_clip_push(clx, listY, CLW, listH);
     gfx_offset_push(0, listY + S.pickY.v);
     hl_draw(&S.hp, clx, CLW, 0);
+#ifndef SB_TVOS_REPO
     float pt = since(S.pickAt);
+#endif
     for (int j = 0; j < o->nopts; j++) {
       float y = j * 72.0f;
       if (y + 68 < -S.pickY.v - 10 || y > -S.pickY.v + listH + 10)
         continue;
-      float d = pt - stag(j + 2), e = d < 0.26f ? ease_apply(EASE_SNAP, d / 0.26f) : 1;
+#ifdef SB_TVOS_REPO
+      float e = 1; /* the panel introduces the whole set of choices together */
+#else
+      float d = pt - stag(j + 2), e = d < SETTINGS_PICK_SLIDE ? ease_apply(EASE_SNAP, d / SETTINGS_PICK_SLIDE) : 1;
       if (e <= 0.001f)
         continue; /* each opening: they come in from the right, one after another */
+#endif
       int f = j == S.pick, on = choice_selected(o, j, cur);
       float nx = f ? nudge_x(&S.nudge) : 0, ny = f ? nudge_y(&S.nudge) : 0, ex = 18 * (1 - e) * (rtl ? -1 : 1);
       if (S.zone == 2)
 #if SB_PRECISE_POINTER_NAV
         hit_act(clx, y, CLW, 68, settings_click, j, SCROLL_CHOICES);
 #else
+      {
         hit_add(clx, y, CLW, 68, pick_focus, NULL, j, 0);
+        if (!ordMode)
+          hit_native_last(f);
+      }
 #endif
       gfx_opacity_push(e);
       char ob[160];

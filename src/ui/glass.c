@@ -4,6 +4,16 @@
 #include <string.h>
 
 #define SHEET RGB(0x16, 0x14, 0x1d)
+#ifdef SB_TVOS_REPO
+void sglass_bake(SGlass *g, float x, float y, float w, float h) {
+  g->u0 = clampf(x / SB_W, 0, 1);
+  g->u1 = clampf((x + w) / SB_W, 0, 1);
+  g->v0 = clampf(1 - y / SB_H, 0, 1);
+  g->v1 = clampf(1 - (y + h) / SB_H, 0, 1);
+  g->ok = 1;
+  tween_set(&g->a, 1);
+}
+#else
 /* a texture drawn over the whole of a target (layout units cover its width; its height follows its aspect) */
 static void into(GfxTarget *dst, uint32_t clear, GLuint tex, float u0, float v0, float u1, float v1, uint32_t tint) {
   gfx_target_begin(dst, clear);
@@ -26,11 +36,6 @@ static GLuint grain_tex(void) {
   } /* (two summed: softer than flat noise) */
   t = gfx_tex_create(px, 128, 128, 1, 0);
   return t;
-}
-void sglass_free(SGlass *g) {
-  if (g->t.fbo)
-    gfx_target_free(&g->t);
-  memset(g, 0, sizeof *g);
 }
 #include <stdio.h>
 #include <stdlib.h>
@@ -131,14 +136,32 @@ void sglass_bake(SGlass *g, float x, float y, float w, float h) {
   if (slowLog)
     fprintf(stderr, "[glass] bake %dx%d in %u ms\n", W, H, SDL_GetTicks() - tb0);
 }
+#endif
+void sglass_free(SGlass *g) {
+#ifndef SB_TVOS_REPO
+  if (g->t.fbo)
+    gfx_target_free(&g->t);
+#endif
+  memset(g, 0, sizeof *g);
+}
 void sglass_tick(SGlass *g, float dt) {
   tween_tick(&g->a, dt);
 }
 void sglass_draw(const SGlass *g, float x, float y, float w, float h, float r) {
+#ifdef SB_TVOS_REPO
+  gfx_rrect_v(x, y, w, h, r, RGB(35, 32, 45), SHEET);
+  if (g->ok) {
+    float alpha = 0;
+    GLuint tex = bg_glass_tex(&alpha);
+    if (tex && alpha > 0.01f)
+      gfx_image(tex, x, y, w, h, r, WHITE_A((int)(82 * alpha)), g->u0, g->v0, g->u1, g->v1);
+  }
+#else
   if (!(g->ok && g->a.v >= 0.999f && gfx_opacity_now() >= 0.999f))
     gfx_rrect(x, y, w, h, r, SHEET); /* (under the glass once it is fully in: hidden) */
   if (g->ok && g->a.v > 0.001f)
     gfx_image(g->t.tex, x, y, w, h, r, WHITE_A((int)(255 * g->a.v + 0.5f)), 0, 1, 1, 0);
+#endif
   if (r > 0) {
     gfx_clip_push(x, y, w, r + 6);
     gfx_ring(x, y, w, h, r, 1.2f, WHITE_A(38));

@@ -21,6 +21,7 @@
 #include <string.h>
 #include <time.h>
 #include <stddef.h>
+#include <math.h>
 
 #define NF 6
 #define NB (NF + 1) /* the categories, then the sort */
@@ -36,6 +37,19 @@
 #define RAIL_X 48.0f
 #define RAIL_Y 212.0f
 #define PILL_H 60.0f /* as the top bar's */
+#ifdef SB_TVOS_REPO
+#define LIB_FOCUS_DUR 0.14f
+#define LIB_SCROLL_DUR 0.19f
+#define LIB_CARD_DUR 0.17f
+#define LIB_CARD_DELAY 0.014f
+#define LIB_HEADER_DUR 0.20f
+#else
+#define LIB_FOCUS_DUR 0.24f
+#define LIB_SCROLL_DUR 0.32f
+#define LIB_CARD_DUR 0.3f
+#define LIB_CARD_DELAY 0.03f
+#define LIB_HEADER_DUR 0.35f
+#endif
 static const char *F_LB[NF] = { "All", "Movies", "Shows", "In progress", "Watched", "Not watched" };
 static const char *F_IC[NF] = { "lib_all", "lib_movie", "lib_series", "lib_prog", "lib_seen", "lib_new" };
 static const char *S_KEY[4] = { "added", "watched", "az", "year" };
@@ -223,7 +237,7 @@ static void render(void) {
   L.items = tmp;
   if (L.idx > L.n - 1)
     L.idx = L.n ? L.n - 1 : 0;
-  timer_start(&L.gridIn, 0.3f + 0.12f);
+  timer_start(&L.gridIn, LIB_CARD_DUR + 4 * LIB_CARD_DELAY);
   /* (the pill row keeps its motion: a filter applied on the move must not snap it) */ /* a new filter or order: the
                                                                                           cards rise into place one
                                                                                           column after another */
@@ -300,14 +314,14 @@ static void lift(int i) {
     return;
   L.fold = L.fcur;
   tween_set(&L.osc, L.fsc.v);
-  tween_to(&L.osc, 1, 0.24f, EASE_OUT);
+  tween_to(&L.osc, 1, LIB_FOCUS_DUR, EASE_OUT);
   L.fcur = i;
   tween_set(&L.fsc, 1);
   if (i >= 0) {
-    tween_to(&L.fsc, 1.05f, 0.24f, EASE_OUT);
+    tween_to(&L.fsc, 1.05f, LIB_FOCUS_DUR, EASE_OUT);
     static double last;
     if (focus_pops(&last))
-      timer_start(&L.ringPop, 0.2f);
+      timer_start(&L.ringPop, fminf(LIB_FOCUS_DUR, 0.2f));
     else
       L.ringPop.on = 0;
   }
@@ -319,7 +333,7 @@ static void paint(void) {
   tween_to(&L.ringA, L.zone == 1 ? 1 : 0, 0.16f, EASE_IN_OUT);
   int row = L.zone == 1 ? L.idx / COLS : 0;
   if (!app_scroll_hold())
-    tween_to(&L.gridY, -row * LROWH, 0.32f, EASE_OUT);
+    tween_to(&L.gridY, -row * LROWH, LIB_SCROLL_DUR, EASE_OUT);
 } /* (a desktop's hover: the grid stays put) */
 static void enter(const void *p) {
   (void)p;
@@ -345,9 +359,9 @@ static void enter(const void *p) {
   L.fcur = L.fold = -1;
   paint();
   tween_set(&L.gridY, L.gridY.to);
-  timer_start(&L.gridIn, 0.3f + 0.12f);
+  timer_start(&L.gridIn, LIB_CARD_DUR + 4 * LIB_CARD_DELAY);
   if (L.cur.on)
-    timer_start(&L.headIn, 0.35f); /* every visit: the cards rise in and the head fades up again, not only the first */
+    timer_start(&L.headIn, LIB_HEADER_DUR);
 }
 /* before the first visit: the titles sorted, the first two rows of posters (as drawn) and the first title's
    backdrop, logo and details */
@@ -599,6 +613,13 @@ static void rail_focus(int i, int b) {
   if (was || L.zone != 0 || L.ri != i) {
     L.zone = 0;
     L.ri = i;
+#if SB_REMOTE_PAD
+    if (i < NF && i != L.tab) {
+      L.tab = i;
+      L.idx = 0;
+      render();
+    }
+#endif
     paint();
   }
 }
@@ -704,6 +725,7 @@ static void draw(void) {
     int f = L.zone == 0 && i == L.ri, open = is_open(i);
     float w = L.bw[i].v > 1 ? L.bw[i].v : btn_w(i), x = RX(L.bx[i].v, w), bxn = f ? nx : 0, byn = f ? ny : 0;
     hit_add(x, RAIL_Y, w, PILL_H, rail_focus, NULL, i, 0);
+    hit_native_last(f);
     (void)open;
     uint32_t fg = f ? RGB(0x14, 0x14, 0x14) : WHITE_A(235);
     float pad = 28, ty = RAIL_Y + PILL_H / 2 - text_line_height(26) / 2.0f + byn;
@@ -776,10 +798,11 @@ static void draw(void) {
         if (isF != pass)
           continue;
         hit_add(x, y0, LW, LH, card_focus, NULL, i, 0);
+        hit_native_last(isF);
         float ia = 1, iy = 0;
         if (L.gridIn.on) {
-          float t = L.gridIn.t - (c < 4 ? c * 0.03f : 0.12f);
-          float k = clampf(t / 0.3f, 0, 1);
+          float t = L.gridIn.t - (c < 4 ? c : 4) * LIB_CARD_DELAY;
+          float k = clampf(t / LIB_CARD_DUR, 0, 1);
           k = 1 - powf(1 - k, 5);
           ia = k;
           iy = 26 * (1 - k);
@@ -809,7 +832,22 @@ static int origin(float *x, float *y) {
   *y = ROW0_Y + r * LROWH + L.gridY.v + LH / 2;
   return 1;
 }
-Screen libScreen = { enter, NULL, key, tick, draw, focused, NULL, NULL, origin };
+static int title_neighbor(const Item *current, int dir, Item *next, int move) {
+  const Item *selected = focused();
+  if (!selected || strcmp(selected->id, current->id) || strcmp(selected->type, current->type))
+    return 0;
+  for (int i = L.idx + dir; i >= 0 && i < L.n; i += dir) {
+    const Item *candidate = &at(i)->it;
+    if (!candidate->id[0] || !strcmp(candidate->id, current->id) || card_is_channel(candidate))
+      continue;
+    *next = *candidate;
+    if (move)
+      L.idx = i;
+    return 1;
+  }
+  return 0;
+}
+Screen libScreen = { enter, NULL, key, tick, draw, focused, NULL, NULL, origin, .title_neighbor = title_neighbor };
 
 /* ---- phones (screens/phone_lib.c): the same titles, filters and orders, read as data ---- */
 void lib_ph_refresh(void) {

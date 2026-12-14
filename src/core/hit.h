@@ -8,6 +8,10 @@ typedef struct {
   float x, y, w, h;
   HitFn focus, act, hold;
   int a, b, shield, nav, peek;
+#if SB_REMOTE_PAD
+  int native, selected;
+  float nativeX, nativeY, nativeW, nativeH;
+#endif
 } Hit; /* hold: a finger held on it (phones; core/touch.h) */
 /* peek (a desktop window): only part of it shows (cut by a clip or the screen's edge), or the screen marked it
    (hit_peek_last): pointing at it does nothing, a click brings it into view (focus, no OK) */
@@ -23,4 +27,10 @@ void hit_shield(float x, float y, float w, float h);
 void hit_act(float x, float y, float w, float h, HitFn act, int a, int b); /* acts on release, no focus */
 const Hit *hit_at(float x, float y); /* the topmost one, or NULL */
 int hit_same(const Hit *a, const Hit *b); /* the same element (not the same rect) */
+#if SB_REMOTE_PAD
+void hit_native_last(int selected); /* expose the last control to the tvOS focus engine */
+const Hit *hit_native_at(int index);
+#else
+static inline void hit_native_last(int selected) { (void)selected; }
+#endif
 #endif

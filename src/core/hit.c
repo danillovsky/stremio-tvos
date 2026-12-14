@@ -1,14 +1,21 @@
 #include "core/hit.h"
 #include "ui/gfx.h"
 #include "core/form.h"
+#include <math.h>
 #include <string.h>
 #define MAXHIT 512
 static Hit hits[MAXHIT];
 static int n;
+#if SB_REMOTE_PAD
+static Hit *lastHit;
+#endif
 /* rects are stored in screen space: the current offset/scale/clip apply as for drawing */
 void gfx_xform_point(float *x, float *y);
 void hit_begin(void) {
   n = 0;
+#if SB_REMOTE_PAD
+  lastHit = NULL;
+#endif
 }
 int hit_count(void) {
   return n;
@@ -18,6 +25,9 @@ void hit_trim(int to) {
     n = to;
 }
 static Hit *add(float x, float y, float w, float h, HitFn focus, HitFn act, int a, int b, int shield, int nav) {
+#if SB_REMOTE_PAD
+  lastHit = NULL;
+#endif
   if (n >= MAXHIT)
     return NULL;
   float x0 = x, y0 = y, x1 = x + w, y1 = y + h;
@@ -75,6 +85,10 @@ static Hit *add(float x, float y, float w, float h, HitFn focus, HitFn act, int 
   t->nav = nav;
   t->peek = peek;
   t->hold = NULL;
+#if SB_REMOTE_PAD
+  t->native = 0;
+  lastHit = t;
+#endif
   return t;
 }
 void hit_peek_last(void) {
@@ -112,6 +126,28 @@ int hit_same(const Hit *a, const Hit *b) {
   return a && b && a->focus == b->focus && a->act == b->act && a->hold == b->hold && a->a == b->a && a->b == b->b &&
          a->shield == b->shield;
 }
+#if SB_REMOTE_PAD
+void hit_native_last(int selected) {
+  if (!lastHit || !lastHit->focus)
+    return;
+  Hit *t = lastHit;
+  float x = 0, y = 0, w = SB_W, h = SB_H;
+  gfx_clip_get(&x, &y, &w, &h);
+  float left = fmaxf(t->x, fmaxf(0, x)), right = fminf(t->x + t->w, fminf(SB_W, x + w));
+  float top = fmaxf(t->y, fmaxf(0, y)), bottom = fminf(t->y + t->h, fminf(SB_H, y + h));
+  if (right - left < 8 || bottom - top < 8)
+    return;
+  t->native = 1;
+  t->selected = selected;
+  t->nativeX = left;
+  t->nativeY = top;
+  t->nativeW = right - left;
+  t->nativeH = bottom - top;
+}
+const Hit *hit_native_at(int index) {
+  return index >= 0 && index < n && hits[index].native ? &hits[index] : NULL;
+}
+#endif
 const Hit *hit_find(const Hit *like) {
   for (int i = n - 1; i >= 0; i--)
     if (hit_same(&hits[i], like))

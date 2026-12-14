@@ -1,8 +1,7 @@
 /* tvOS: an Apple TV, the TV screens with the Siri Remote (or a keyboard or a game controller). SDL turns the remote's
    presses into keys: the arrows, Select as Return, Menu as Escape and Play/Pause as the media key (a click on the
-   surface's edge is an arrow press). A swipe on the surface comes as touches, which main.c turns into steps of the
-   focus (core/swipe.c); SDL's own touch to mouse and swipe to key paths are off (the mouse would click where the finger
-   lies). The app runs from
+   surface's edge is an arrow press). UIKit navigates the exposed controls; raw touch events still drive the playback
+   timeline and screens that handle their own keys. SDL's touch to mouse path is disabled. The app runs from
    Origin.app: assets in the bundle's folder; data in Library/Caches, the only folder tvOS lets an app keep files in
    (the system may clear it when space is short: signing in again is a code scanned with a phone). What every Apple
    device answers the same way is in src/platform/apple/plat_apple.c. */

@@ -34,6 +34,13 @@
 #define TOP_Y 132.0f
 #define RIGHT_X (72.0f + 620)
 #define GRID_W (SB_W - 72 - RIGHT_X)
+#ifdef SB_TVOS_REPO
+#define SEARCH_ENTER_DUR 0.22f
+#define SEARCH_RESULTS_DUR 0.17f
+#else
+#define SEARCH_ENTER_DUR 0.42f
+#define SEARCH_RESULTS_DUR 0.3f
+#endif
 /* the Live TV scope: only the channels of the installed Live TV catalogues, no IMDb, in 16:9 tiles of 3 a row. Kept for
    the session (not across restarts) */
 static int liveOnly;
@@ -321,7 +328,7 @@ static int from_memory(void) {
   S.final = 1;
   S.loading = 0;
   S.drawn = 1;
-  timer_start(&S.gridIn, 0.3f);
+  timer_start(&S.gridIn, SEARCH_RESULTS_DUR);
   results_draw_state();
   qLogged |= 5;
   SSTAT("from memory for \"%s\", %d results", S.q, m->n);
@@ -598,7 +605,7 @@ static void merge(void) {
   for (int i = 0; i < n; i++)
     sb_poster_of(&out[i], S.pu[i], sizeof S.pu[i]);
   if (changed && n)
-    timer_start(&S.gridIn, 0.3f); /* new results fade in */
+    timer_start(&S.gridIn, SEARCH_RESULTS_DUR);
   int all = S.topDone && S.catGone;
   for (int c = 0; c < S.ncat; c++)
     all = all && S.catDone[c];
@@ -898,7 +905,7 @@ static void enter(const void *p) {
   if (liveOnly && channelSearchSerial != store_serial())
     set_q(S.q);
   S.zone = (S.zone == 2 && S.items.n) ? 2 : query_is_field() ? QUERY_FIELD : 0;
-  timer_start(&S.in, 0.42f);
+  timer_start(&S.in, SEARCH_ENTER_DUR);
   results_draw_state();
   S.typedAt = app_now() - 0.8;
   phone_ask();
@@ -1245,8 +1252,10 @@ static void draw(void) {
   gfx_rrect(qx, qy, 552, 76, 20, WHITE_A(18));
   int keys = show_keys();
   gfx_ring(qx, qy, 552, 76, 20, act && S.zone == QUERY_FIELD ? 3 : 1, act && S.zone == QUERY_FIELD ? ACC : WHITE_A(26));
-  if (query_is_field())
+  if (query_is_field()) {
     hit_add(qx, qy, 552, 76, query_focus, query_activate, 0, 0);
+    hit_native_last(act && S.zone == QUERY_FIELD);
+  }
   if (!keys && S.q[0]) {
     float bx = rtl ? qx : qx + 500;
     icon_draw("ph_close", bx + 14, qy + 26, 24, WHITE_A(191));
@@ -1366,6 +1375,7 @@ static void draw(void) {
     int f = act && S.zone == LIVE_CHIP;
     float nx = f ? nudge_x(&S.nudge) : 0;
     hit_add(cx, cy, cwid, chh, chip_focus, chip_click, 0, 0);
+    hit_native_last(f);
     gfx_rrect(cx + nx, cy, cwid, chh, chh / 2, liveOnly ? ACC : WHITE_A(18));
     if (f)
       gfx_ring(cx + nx - 3, cy - 3, cwid + 6, chh + 6, chh / 2 + 3, 3, WHITE_A(255));
@@ -1403,6 +1413,7 @@ static void draw(void) {
       float x = rtl ? rx - xs[i] - S.sugX.v - ws[i] : rx + xs[i] + S.sugX.v, h = 20 + text_line_height(24);
       float nx = f ? nudge_x(&S.nudge) : 0;
       hit_add(x, ry, ws[i], h, sug_focus, NULL, i, 0);
+      hit_native_last(f);
       gfx_rrect(x + nx, ry, ws[i], h, 24, f ? WHITE_A(255) : WHITE_A(18));
       text_draw(S.sug[i], x + 20 + nx, ry + 10, 24, 600, f ? RGB(17, 17, 17) : WHITE_A(209), 0, ws[i] - 40, ALIGN_LEFT);
     }
@@ -1412,18 +1423,23 @@ static void draw(void) {
   gfx_offset_pop();
   gfx_offset_push(0, 0); /* the grid: no rise, it only fades in with the screen */
   float gy = ry + 10;
-  gfx_clip_push(rtl ? rx - GRID_W - 22 : rx - 22, gy - 8, GRID_W + 44, 828); /* (room for the focused poster to grow) */
+  float gridClipY = gy - 8, gridClipH = 828;
+  gfx_clip_push(rtl ? rx - GRID_W - 22 : rx - 22, gridClipY, GRID_W + 44, gridClipH);
   float ga = S.gridIn.on ? 1 - powf(1 - timer_x(&S.gridIn), 2) : 1;
   gfx_opacity_push(ga);
-  gfx_offset_push(nudge_x(&S.nudge) * (S.zone == 2), nudge_y(&S.nudge) * (S.zone == 2) + gy + 12 + S.gridY.v);
+  float gridY = nudge_y(&S.nudge) * (S.zone == 2) + gy + 12 + S.gridY.v;
+  gfx_offset_push(nudge_x(&S.nudge) * (S.zone == 2), gridY);
   int fi = act && S.zone == 2 && S.ri < S.items.n ? S.ri : -1;
   float hp = app_hold_progress();
+  const Grid *g = grid();
   for (int pass = 0; pass < 2; pass++)
     for (int i = 0; i < S.items.n; i++) {
       if ((i == fi) != pass)
         continue; /* the focused poster last, over its neighbours as it grows */
-      const Grid *g = grid();
       float tw = g->w, th = g->h, x = tile_x(i, rtl), y = i / g->cols * g->py;
+      /* Keep room for the title and for a poster easing back from its focused scale. */
+      if (i != fi && (gridY + y + th + 90 < gridClipY || gridY + y - 48 > gridClipY + gridClipH))
+        continue;
       const Item *it = &S.items.items[i];
       if (liveOnly) { /* a channel: its 16:9 tile, the logo on its plate and the name in the band (as the rows') */
         unsigned long long lk = lift_key(&S, i);
@@ -1433,6 +1449,7 @@ static void draw(void) {
           hold_trace_draw(x, y, tw, th, 16, ease_apply(EASE_IN_OUT, hp));
         lift_end(lk, x, y, tw, th, 16);
         hit_add(x, y, tw, th, res_focus, NULL, i, 0);
+        hit_native_last(i == fi);
         continue;
       }
       const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); /* translated poster and name, in place when they land */
@@ -1455,6 +1472,7 @@ static void draw(void) {
         hold_trace_draw(x, y, tw, th, 16, ease_apply(EASE_IN_OUT, hp));
       lift_end(lk, x, y, tw, th, 16);
       hit_add(x, y, tw, th + 12 + 32, res_focus, NULL, i, 0);
+      hit_native_last(i == fi);
       text_draw(L && L->name && L->name[0] ? L->name : it->name, rtl ? x + tw - 2 : x + 2, y + th + 12, 25, 600,
                 pass ? WHITE_A(255) : WHITE_A(217), 0, 232, al);
     }
@@ -1470,7 +1488,11 @@ static void draw(void) {
                       WHITE_A(191), 0, al, 40);
   }
 }
-Screen searchScreen = { enter, leave, key, tick, draw, focused, NULL, text_in, NULL, NULL, NULL, edit };
+static int title_neighbor(const Item *current, int dir, Item *next, int move) {
+  return app_list_title_neighbor(&S.items, &S.ri, current, dir, next, move);
+}
+Screen searchScreen = { enter, leave, key, tick, draw, focused, NULL, text_in, NULL, NULL, NULL, edit,
+                        .title_neighbor = title_neighbor };
 
 /* ---- phones (screens/phone_search.c): the same search, typed on the system's keyboard ---- */
 int search_live_only(void) {

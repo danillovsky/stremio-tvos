@@ -1645,6 +1645,9 @@ int main(int argc, char **argv) {
       text_draw(fs, 1870, 1030, 22, 500, WHITE_A(120), 0, 0, ALIGN_RIGHT);
     }
     gfx_end();
+#if SB_REMOTE_PAD
+    remote_pad_frame(!script);
+#endif
     Uint32 tC = SDL_GetTicks();
     accEnd += tC - tB;
     img_release_unused(0);

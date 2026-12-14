@@ -8,6 +8,7 @@
 int remote_pad_event(const SDL_Event *e);
 /* once a frame: the next step of the swipe that is due goes to the app as an arrow's press */
 void remote_pad_tick(void);
+void remote_pad_frame(int enabled); /* synchronize UIKit controls after the frame was drawn */
 /* the app went away: a swipe in progress is dropped */
 void remote_pad_reset(void);
 #endif

@@ -36,6 +36,7 @@ typedef struct {
   int (*menu)(
       void); /* a desktop's right button / menu key on the focused element: what holding OK does there (1), else 0 */
   int (*edit)(int cmd); /* a text line's editing command (ui/tedit.h): 1 = taken (the line is edited here) */
+  int (*title_neighbor)(const Item *current, int dir, Item *next, int move);
 } Screen;
 
 /* parameters for the title page */
@@ -45,6 +46,8 @@ typedef struct {
   int reopenStreams;
 } DetailParams;
 Scr app_back_top(void);
+int app_title_neighbor(const Item *current, int dir, Item *next, int move);
+int app_list_title_neighbor(const ItemList *list, int *selected, const Item *current, int dir, Item *next, int move);
 
 extern Scr SCR;
 extern Screen *screens[SCR_N];
@@ -77,6 +80,9 @@ void app_go(Scr s, const void *params, int noStack);
 void app_back(void);
 int app_swipe_back_ok(void); /* a phone: Back has somewhere to go (the edge swipe is armed) */
 void app_key(int k, int down, int repeat);
+#if SB_REMOTE_PAD
+void app_native_focus(int key, void (*focus)(int, int), int a, int b);
+#endif
 void app_text(const char *utf8);
 void app_tick(float dt);
 void app_draw(void);

@@ -17,6 +17,11 @@
 #include "core/net.h"
 
 #define COLS 6
+#ifdef SB_TVOS_REPO
+#define CATALOG_GRID_DUR 0.18f
+#else
+#define CATALOG_GRID_DUR 0.3f
+#endif
 static struct {
   CatParams p;
   ItemList items;
@@ -85,7 +90,7 @@ static void on_page(ItemList *l, int more, void *ud) {
   if (wasLoading) {
     G.loading = 0;
     G.empty = G.items.n == 0;
-    timer_start(&G.fade, 0.3f);
+    timer_start(&G.fade, CATALOG_GRID_DUR);
   }
   itemlist_free(l);
 }
@@ -285,9 +290,13 @@ static void draw(void) {
         hold_trace_draw(x, y, CARD_W, CARD_H, CARD_R, ease_apply(EASE_IN_OUT, hp));
       lift_end(lk, x, y, CARD_W, CARD_H, CARD_R);
       hit_add(x, y, CARD_W, CARD_H, cat_focus, NULL, i, 0);
+      hit_native_last(i == fi);
     }
   gfx_offset_pop();
   gfx_opacity_pop();
   gfx_clip_pop();
 }
-Screen catScreen = { enter, NULL, key, tick, draw, focused, open_it, NULL, origin };
+static int title_neighbor(const Item *current, int dir, Item *next, int move) {
+  return app_list_title_neighbor(&G.items, &G.idx, current, dir, next, move);
+}
+Screen catScreen = { enter, NULL, key, tick, draw, focused, open_it, NULL, origin, .title_neighbor = title_neighbor };

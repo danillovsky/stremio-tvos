@@ -1,17 +1,18 @@
-/* The glass of the side sheets and pop-up cards: the part of the page a sheet covers, drawn once small and soft
-   when it opens (the page as it shows there: backdrop, posters, words; a dark neutral tint, a faint accent at the
-   edges, a light sheen at the top), then stretched over the sheet by the GPU. One small bake per opening, one textured
-   quad per frame: no blur is ever drawn per frame. */
+/* Glass for side sheets and pop-up cards. tvOS reuses the shaded page backdrop when one is available. */
 #ifndef SB_GLASS_H
 #define SB_GLASS_H
 #include "ui/gfx.h"
 #include "core/anim.h"
 typedef struct {
+#ifdef SB_TVOS_REPO
+  float u0, v0, u1, v1;
+#else
   GfxTarget t;
+#endif
   int ok;
   Tween a;
 } SGlass;
-/* bakes the page region (layout units) the sheet will cover; the glass then fades in over 0.3 s */
+/* prepares the surface for the page region (in layout units) the sheet will cover */
 void sglass_bake(SGlass *g, float x, float y, float w, float h);
 void sglass_tick(SGlass *g, float dt);
 /* the sheet's surface: its opaque base and the glass over it, corners rounded by r */

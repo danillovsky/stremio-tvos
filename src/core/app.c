@@ -33,6 +33,7 @@
 #include "core/update.h"
 #include "screens/btrailer.h"
 #include "screens/board.h"
+#include "screens/detail.h"
 #include "screens/search.h"
 #include "screens/login.h"
 #include "screens/splash.h"
@@ -121,7 +122,17 @@ static struct {
 static Timer1 xmvT;
 static Scr xoutScr;
 static Timer1 xoutT; /* the page left by Back, leaving over the next one (its own exit) */
+#ifdef SB_TVOS_REPO
+#define NAV_PAGE_DUR 0.21f
+#define NAV_TAB_DUR 0.24f
+#define NAV_ZOOM_DUR 0.21f
+#define XOUT_DUR 0.14f
+#else
+#define NAV_PAGE_DUR 0.38f
+#define NAV_TAB_DUR 0.45f
+#define NAV_ZOOM_DUR 0.4f
 #define XOUT_DUR 0.2f
+#endif
 static float DT;
 static double NOW;
 static unsigned FRAME;
@@ -968,6 +979,22 @@ static void topnav_nudge(void) {
 }
 /* the pill leaves on the key press; the screen follows once the remote rests (150 ms): building a screen in
    the same moment starves the slide, and passing through a tab on the way to another one no longer builds it */
+static void topnav_aim(int index) {
+  if (index == NAV_SEARCH && SCR != SCR_SEARCH) {
+    topnav_flush(1);
+    topNav.idx = index;
+    topnav_paint();
+    return; /* Search opens on OK only */
+  }
+  topNav.idx = index;
+  topnav_paint();
+  topNav.want = index;
+#ifdef SB_TVOS_REPO
+  topNav.swAt = NOW + 0.09;
+#else
+  topNav.swAt = NOW + 0.15;
+#endif
+}
 static int topnav_key(int k) {
   if (update_pill_key(k, topNav.idx == NAV_SEARCH)) {
     topnav_paint();
@@ -992,16 +1019,7 @@ static int topnav_key(int k) {
       nudge_start(&topNav.nudge, k);
       return 1;
     } /* the end of the bar */
-    if (i == NAV_SEARCH && SCR != SCR_SEARCH) {
-      topnav_flush(1);
-      topNav.idx = i;
-      topnav_paint();
-      return 1;
-    } /* Search opens on OK only */
-    topNav.idx = i;
-    topnav_paint();
-    topNav.want = i;
-    topNav.swAt = NOW + 0.15;
+    topnav_aim(i);
   } else if (k == K_DOWN || k == K_OK) {
     topnav_flush(0);
     if (topNav.idx == NAV_SEARCH && SCR != SCR_SEARCH) {
@@ -1050,6 +1068,13 @@ static void chip_focus(int i, int b) {
   }
 #endif
 }
+#if SB_REMOTE_PAD
+static void chip_native_focus(int i, int unused) {
+  (void)unused;
+  if (i != topNav.idx && topNav.active && chipOn(i))
+    topnav_aim(i);
+}
+#endif
 static void chip_act(int i, int b) {
   (void)b;
   if (app_overlay) {
@@ -1115,8 +1140,14 @@ void topnav_draw(void) {
   int rtl = app_rtl();
   if (!signin && pg < 0.3f) {
     for (int i = 0; i <= NAV_LIB; i++)
-      if (chipOn(i))
+      if (chipOn(i)) {
+#if SB_REMOTE_PAD
+        hit_add_nav(topNav.chipX[i], BAR_Y - BAR_H / 2, topNav.chipW[i], BAR_H, chip_native_focus, chip_act, i, 0);
+        hit_native_last(topNav.active && topNav.idx == i);
+#else
         hit_add_nav(topNav.chipX[i], BAR_Y - BAR_H / 2, topNav.chipW[i], BAR_H, chip_focus, chip_act, i, 0);
+#endif
+      }
     hit_add_nav(rtl ? topNav.chipX[NAV_SET] - 34 : topNav.chipX[NAV_SET], BAR_Y - 30, PIC_D + 34, BAR_H, chip_focus,
                 chip_act, NAV_SET, 0); /* the picture and its caret: one target */
   }
@@ -1590,6 +1621,14 @@ static void idle_touch_by(const char *why) {
 void app_touch(void) {
   idle_touch();
 }
+#if SB_REMOTE_PAD
+void app_native_focus(int key, void (*focus)(int, int), int a, int b) {
+  curKey = key;
+  idle_touch();
+  focus(a, b);
+  curKey = 0;
+}
+#endif
 /* the page Settings or Search was opened from: its colour key pressed again there goes back to it */
 static Scr colorFrom;
 static int colorFromSet;
@@ -1664,10 +1703,10 @@ void app_go(Scr s, const void *params, int noStack) {
     fprintf(stderr, "[nav] %d -> %d xf %d shared %d splash %d at %.3f\n", old, s, xf, shared, app_splash_done, NOW);
   if (xf) {
     xinLib = s == SCR_LIB;
-    timer_start(&xin, s == SCR_LIB ? 0.45f : 0.38f);
+    timer_start(&xin, s == SCR_LIB ? NAV_TAB_DUR : NAV_PAGE_DUR);
     xmv = navf;
     if (xmv.kind)
-      timer_start(&xmvT, xmv.kind == NAV_SLIDE ? 0.45f : 0.4f);
+      timer_start(&xmvT, xmv.kind == NAV_SLIDE ? NAV_TAB_DUR : NAV_ZOOM_DUR);
     else
       xmvT.on = 0;
   }
@@ -1828,6 +1867,33 @@ void app_open_external(const char *url, const char *name) {
 }
 Scr app_back_top(void) { /* this build: the page the current one was opened from (the title page's neighbours) */
   return nback > 0 ? backStack[nback - 1] : SCR_HOME;
+}
+int app_title_neighbor(const Item *current, int dir, Item *next, int move) {
+  if (!nback || (dir != -1 && dir != 1))
+    return 0;
+  Screen *source = screens[app_back_top()];
+  return source && source->title_neighbor && source->title_neighbor(current, dir, next, move);
+}
+int app_list_title_neighbor(const ItemList *list, int *selected, const Item *current, int dir, Item *next, int move) {
+  int i = *selected;
+  if (i < 0 || i >= list->n || strcmp(list->items[i].id, current->id) || strcmp(list->items[i].type, current->type)) {
+    for (i = 0; i < list->n; i++)
+      if (!strcmp(list->items[i].id, current->id) && !strcmp(list->items[i].type, current->type))
+        break;
+    if (i == list->n)
+      return 0;
+  }
+  for (i += dir; i >= 0 && i < list->n; i += dir) {
+    const Item *candidate = &list->items[i];
+    if (!candidate->id[0] || !strcmp(candidate->id, current->id) || card_is_channel(candidate) ||
+        !strcmp(candidate->type, "person"))
+      continue;
+    *next = *candidate;
+    if (move)
+      *selected = i;
+    return 1;
+  }
+  return 0;
 }
 void app_open_item(const Item *it) {
   if (it->cw && !it->up) {
@@ -2894,7 +2960,11 @@ static void page_draw(void) {
   if (skip == (const char *)1)
     skip = getenv("SB_SKIP"); /* development: SB_SKIP=bg,bar,screen,amb leaves parts out, to time what each costs */
   int ph = form_touch() && phone_owns(SCR); /* a phone's own page: no TV backdrop, glows or top bar */
-  if (!ph) {
+  int preview = 0;
+#if SB_REMOTE_PAD
+  preview = SCR == SCR_DETAIL && detail_preview_on();
+#endif
+  if (!ph && !preview) {
     if (!skip || !strstr(skip, "bg"))
       bg_draw();
     glass_draw();
@@ -2940,7 +3010,7 @@ static void page_draw(void) {
   } /* seen leaving, never pointed at */
   if (form_touch())
     phone_bars_draw();
-  else if (!skip || !strstr(skip, "bar"))
+  else if ((!preview || topNav.active) && (!skip || !strstr(skip, "bar")))
     topnav_draw();
   for (int k = 0; k < nseenOv; k++)
     if (seenOv[k] != app_overlay && seenOv[k]->draw)

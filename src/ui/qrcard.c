@@ -20,6 +20,13 @@
 #include <string.h>
 #include <math.h>
 #include <stdlib.h>
+#ifdef SB_TVOS_REPO
+#define QR_ENTER_DUR 0.16f
+#define QR_EXIT_DUR 0.14f
+#else
+#define QR_ENTER_DUR 0.3f
+#define QR_EXIT_DUR 0.22f
+#endif
 #if SB_WINDOWED
 #include <SDL2/SDL.h>
 #endif
@@ -83,7 +90,7 @@ void qrcard_close(void) {
   if (!Q.open || Q.closing)
     return;
   Q.closing = 1;
-  timer_start(&Q.out, 0.22f);
+  timer_start(&Q.out, QR_EXIT_DUR);
 } /* fades away, a little quicker than it came */
 static void do_paste(int a, int b) {
   (void)a;
@@ -331,7 +338,7 @@ void qrcard_show(const QrCardOpts *o) {
   Q.o.title = Q.o.sub = Q.o.url = Q.o.doneTitle = Q.o.doneSub = Q.o.link =
       NULL; /* the caller's strings may not live on */
   layout();
-  timer_start(&Q.in, 0.3f);
+  timer_start(&Q.in, QR_ENTER_DUR);
   Q.nextPoll = app_now() + POLL;
   sglass_bake(&glass, SB_W / 2 - CW / 2, SB_H / 2 - Q.h / 2, CW, Q.h); /* where it settles */
   if (app_overlay != &card)

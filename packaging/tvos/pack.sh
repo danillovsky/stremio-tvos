@@ -14,6 +14,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../tools/paths.sh"
 export TVOS_SLICE="${TVOS_SLICE:-device}"
 bash "$ROOT/tools/build.sh" tvos "$@"
 V="$(tr -d '[:space:]' < "$ROOT/VERSION")"; B="$BUILD_ROOT/tvos-$TVOS_SLICE"; P="$BUILD_ROOT/tvos-pkg-$TVOS_SLICE"; A="$P/Payload/Origin.app"
+PUBLIC_V="$(tr -d '[:space:]' < "$ROOT/packaging/tvos/RELEASE_VERSION")"
+[[ "$PUBLIC_V" =~ ^[0-9]{1,6}\.[0-9]{1,6}(\.[0-9]{1,6})?$ ]] || { echo "Invalid tvOS release version: $PUBLIC_V"; exit 1; }
 OUT="${OUT:-$ROOT/dist}"; IBS="$IB/tvos"; [ "$TVOS_SLICE" = simulator ] && IBS="$IB/tvsimulator"
 rm -rf "$P"; mkdir -p "$A/Frameworks" "$OUT"
 
@@ -24,7 +26,8 @@ cp "$IBS"/Frameworks/*.dylib "$A/Frameworks/"
 
 # what the app reads: assets, its version (update.c: appinfo.json beside the assets), the licences
 cp -R "$ROOT/assets" "$A/assets"
-printf '{\n  "id": "%s",\n  "version": "%s",\n  "title": "Stremio"\n}\n' "$APPID" "$V" > "$A/appinfo.json"
+cp "$ROOT/docs/tvos/icon.png" "$A/assets/icon.png" # use the same artwork in About and on GitHub
+printf '{\n  "id": "%s",\n  "version": "%s",\n  "releaseVersion": "%s",\n  "title": "Stremio"\n}\n' "$APPID" "$V" "$PUBLIC_V" > "$A/appinfo.json"
 L="$A/licenses"; cp -R "$ROOT/third_party/licenses" "$L"
 rm -rf "$L/dovi" "$L/mingw-w64-runtime-copyright.txt" "$L/mpv-SOURCE.txt" "$L/mpv-macos-SOURCE.txt" "$L/mpv-ios-SOURCE.txt"; cp "$ROOT/LICENSE" "$L/Origin-GPL-3.0.txt"
 

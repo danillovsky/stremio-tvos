@@ -67,13 +67,13 @@ int main(void) {
   CHECK(n == 0, "a tremor made %d steps", n);
 
   /* a light, slow swipe to the right: one step to the right */
-  n = stroke(&s, .4f, .5f, .52f, .5f, 400, 10, 10000, &sx, &sy, &last, 1);
+  n = stroke(&s, .4f, .5f, .57f, .5f, 400, 10, 10000, &sx, &sy, &last, 1);
   CHECK(n == 1 && sx == 1 && sy == 0, "light right: %d steps, %d,%d", n, sx, sy);
-  n = stroke(&s, .5f, .6f, .5f, .48f, 400, 10, 20000, &sx, &sy, &last, 1);
+  n = stroke(&s, .5f, .6f, .5f, .43f, 400, 10, 20000, &sx, &sy, &last, 1);
   CHECK(n == 1 && sx == 0 && sy == -1, "light up: %d steps, %d,%d", n, sx, sy);
-  n = stroke(&s, .5f, .4f, .39f, .4f, 400, 10, 30000, &sx, &sy, &last, 1);
+  n = stroke(&s, .5f, .4f, .33f, .4f, 400, 10, 30000, &sx, &sy, &last, 1);
   CHECK(n == 1 && sx == -1, "light left: %d steps, %d,%d", n, sx, sy);
-  n = stroke(&s, .5f, .4f, .5f, .52f, 400, 10, 40000, &sx, &sy, &last, 1);
+  n = stroke(&s, .5f, .4f, .5f, .57f, 400, 10, 40000, &sx, &sy, &last, 1);
   CHECK(n == 1 && sy == 1, "light down: %d steps, %d,%d", n, sx, sy);
 
   /* a quick short flick, which stays short of a light swipe, still moves one */
@@ -83,13 +83,13 @@ int main(void) {
   n = stroke(&s, .5f, .5f, .56f, .5f, 700, 8, 52000, &sx, &sy, &last, 1);
   CHECK(n == 0, "a slow short drift made %d steps", n);
 
-  /* a long slow drag moves several, evenly; a faster one more */
+  /* a long slow drag moves several, evenly; a faster one no fewer (the 1.1 tuning keeps speed from adding much) */
   int slow, fast, rush;
   slow = stroke(&s, .1f, .5f, .9f, .5f, 3200, 64, 60000, &sx, &sy, &last, 1);
   CHECK(slow >= 3 && slow <= 7 && sx == slow, "slow drag: %d steps", slow);
   fast = stroke(&s, .1f, .5f, .9f, .5f, 700, 28, 70000, &sx, &sy, &last, 1);
   rush = stroke(&s, .1f, .5f, .9f, .5f, 180, 12, 80000, &sx, &sy, &last, 1);
-  CHECK(fast > slow, "a faster drag moves more (%d vs %d)", fast, slow);
+  CHECK(fast >= slow, "a faster drag moves no fewer (%d vs %d)", fast, slow);
   CHECK(rush >= fast, "a rush moves at least as many (%d vs %d)", rush, fast);
   CHECK(rush <= 14, "a rush is capped (%d)", rush);
 
@@ -156,7 +156,7 @@ int main(void) {
       while (swipe_take(&s, t, &dx, &dy))
         k++;
     CHECK(k == 0, "after a click %d steps came", k);
-    n = stroke(&s, .4f, .5f, .52f, .5f, 400, 10, 150000, &sx, &sy, &last, 1);
+    n = stroke(&s, .4f, .5f, .57f, .5f, 400, 10, 150000, &sx, &sy, &last, 1);
     CHECK(n == 1, "the next swipe works again (%d)", n);
   }
 

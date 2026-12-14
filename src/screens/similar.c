@@ -23,6 +23,11 @@
 #include <time.h>
 
 #define COLS 6
+#ifdef SB_TVOS_REPO
+#define SIMILAR_GRID_DUR 0.18f
+#else
+#define SIMILAR_GRID_DUR 0.3f
+#endif
 static struct {
   DetailParams p;
   ItemList items;
@@ -64,7 +69,7 @@ static void person_show(const PersonMem *m) {
   }
   G.loading = 0;
   G.empty = G.items.n == 0;
-  timer_start(&G.fade, 0.3f);
+  timer_start(&G.fade, SIMILAR_GRID_DUR);
   G.idx = 0;
   G.ring.shown = 0;
 }
@@ -278,7 +283,7 @@ static int sim_skip(const char *id, int upto, int key) {
 static void sim_shown(void) { /* the first cards in: the grid fades up */
   if (G.loading) {
     G.loading = 0;
-    timer_start(&G.fade, 0.3f);
+    timer_start(&G.fade, SIMILAR_GRID_DUR);
     G.idx = 0;
     G.ring.shown = 0;
   }
@@ -722,6 +727,10 @@ static void on_meta(cJSON *m, void *ud) {
   tm_start();
 }
 static void enter(const void *pp) {
+  if (!pp && G.items.n) {
+    G.loading = 0;
+    return; /* returning from one of the titles keeps the grid and its selection */
+  }
   if (pp)
     G.p = *(const DetailParams *)pp;
   G.gen++;
@@ -915,4 +924,7 @@ static void draw(void) {
 static void leave(void) {
   tm_cancel();
 }
-Screen simScreen = { enter, leave, key, tick, draw, focused, open_it, NULL, origin };
+static int title_neighbor(const Item *current, int dir, Item *next, int move) {
+  return app_list_title_neighbor(&G.items, &G.idx, current, dir, next, move);
+}
+Screen simScreen = { enter, leave, key, tick, draw, focused, open_it, NULL, origin, .title_neighbor = title_neighbor };

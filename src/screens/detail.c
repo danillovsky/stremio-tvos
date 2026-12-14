@@ -73,7 +73,11 @@ typedef struct {
 static struct {
   DetailParams p;
   cJSON *meta, *pend;
-  int zone; /* 0 btns, 1 seasons, 2 eps, 3 the people */
+  int zone; /* -1 title preview, 0 buttons, 1 seasons, 2 episodes, 3 people */
+  int previewable;
+  int hasNeighbor[2];
+  char neighborArt[2][512];
+  Timer1 detailsIn;
   Person ppl[MAXPPL];
   int nppl, pIdx;
   Timer1 pRingPop;
@@ -147,6 +151,9 @@ static const char *ID(void) {
 }
 const char *detail_id(void) {
   return ID();
+}
+int detail_preview_on(void) {
+  return D.zone == -1;
 }
 /* episodic: a series, or a title of another kind whose details list videos of their own (an addon's anime, a channel);
    a title whose details name a default video plays that one, as a film */
@@ -1002,7 +1009,7 @@ static struct {
   const char *btnIcon[NB_KIND];
   float btnW[NB_KIND];
   int wNow; /* the buttons by kind */
-  char cover[512], fb[512];
+  char cover[512], fb[512], previewArt[512];
   int coverFit; /* card_fit of the title: a channel's logo is contained, not stretched */
   const char *name, *desc;
   int nameN;
@@ -1035,7 +1042,7 @@ static void dc_check(void) {
   DC.wNow = watched_now();
   {
     Item *it = malloc(sizeof *it);
-    DC.cover[0] = DC.fb[0] = 0;
+    DC.cover[0] = DC.fb[0] = DC.previewArt[0] = 0;
     if (it) {
       *it = meta_item();
       char pu[512];
@@ -1046,6 +1053,8 @@ static void dc_check(void) {
       char b[512];
       const char *bu = it->background[0] ? sb_bg_small(it, b, sizeof b) : sb_poster_of(it, b, sizeof b);
       snprintf(DC.fb, sizeof DC.fb, "%s", bu ? bu : "");
+      if (D.previewable)
+        sb_bg_card(it, DC.previewArt, sizeof DC.previewArt);
       free(it);
     }
   }
@@ -1440,7 +1449,7 @@ static void enter(const void *pp) {
   slideDir = detailSlide;
   detailSlide = 0;
   if (slideDir)
-    timer_start(&slideT, 0.24f);
+    timer_start(&slideT, SB_REMOTE_PAD ? 0.18f : 0.24f);
   else
     slideT.on = 0;
   if (pp)
@@ -1452,7 +1461,16 @@ static void enter(const void *pp) {
   D.gen++;
   D.ver++;
   D.openAt = app_now();
-  D.zone = SB_REMOTE_PAD && strcmp(D.p.it.type, "tv") ? -1 : 0;
+  D.previewable = SB_REMOTE_PAD && !D.p.openStreams && strcmp(D.p.it.type, "tv");
+  D.zone = D.previewable ? -1 : 0;
+  D.detailsIn.on = 0;
+  for (int i = 0; i < 2; i++) {
+    Item item;
+    D.neighborArt[i][0] = 0;
+    D.hasNeighbor[i] = D.previewable && app_title_neighbor(&D.p.it, i ? 1 : -1, &item, 0);
+    if (D.hasNeighbor[i] && !sb_bg_card(&item, D.neighborArt[i], sizeof D.neighborArt[i])[0])
+      sb_poster_of(&item, D.neighborArt[i], sizeof D.neighborArt[i]);
+  }
   D.btnIdx = 0;
   D.nbtn = 0;
   D.nppl = 0;
@@ -1629,17 +1647,24 @@ static void not_aired(const char *vid) {
   streams_empty_note(m); /* the list opens as usual; if nothing is there, these words take its place */
 }
 static int key_in(int k);
-static int open_neighbor(int key) {
-  int dir = (key == K_RIGHT) != (app_rtl() != 0) ? 1 : -1;
+static int open_neighbor(int dir, int feedback) {
   DetailParams next = {0};
-  if (!board_neighbor(app_back_top(), dir, &next.it))
+  int found = SB_REMOTE_PAD ? app_title_neighbor(&D.p.it, dir, &next.it, 1)
+                            : board_neighbor(app_back_top(), dir, &next.it);
+  if (!found)
     return 0;
-  if (SB_REMOTE_PAD)
+  if (feedback)
     sound_focus();
-  detailSlide = dir;
+  detailSlide = app_rtl() ? -dir : dir;
   leave();
   app_go(SCR_DETAIL, &next, 1);
   return 1;
+}
+static void expand_preview(void) {
+  D.zone = 0;
+  D.btnIdx = 0;
+  timer_start(&D.detailsIn, 0.18f);
+  paint();
 }
 int detail_page_btn_key(int k) {
   if (k != K_LEFT && k != K_RIGHT && k != K_OK)
@@ -1650,14 +1675,12 @@ int detail_page_btn_key(int k) {
 static int key_in(int k) {
   if (D.zone == -1) { /* the title itself is focused first: left/right changes titles, Down reaches its actions */
     if (k == K_LEFT || k == K_RIGHT) {
-      if (!open_neighbor(k))
+      if (!open_neighbor(k == K_RIGHT ? 1 : -1, 1))
         nudge_start(&D.nudge, k);
       return 1;
     }
     if (k == K_DOWN || k == K_OK) {
-      D.zone = 0;
-      D.btnIdx = 0;
-      paint();
+      expand_preview();
       return 1;
     }
     if (k == K_UP) {
@@ -1668,16 +1691,23 @@ static int key_in(int k) {
       return 0;
     return 1;
   }
+  if (k == K_BACK && D.previewable) {
+    flush_season();
+    D.zone = -1;
+    paint();
+    return 1;
+  }
   if (D.zone == 0) {
     int b0 = D.btnIdx;
-    if (!SB_REMOTE_PAD && ((k == K_LEFT && b0 == 0) || (k == K_RIGHT && b0 + 1 >= D.nbtn)) && open_neighbor(k))
+    if (!SB_REMOTE_PAD && ((k == K_LEFT && b0 == 0) || (k == K_RIGHT && b0 + 1 >= D.nbtn)) &&
+        open_neighbor(k == K_RIGHT ? 1 : -1, 0))
       return 1;
     if (k == K_RIGHT)
       D.btnIdx = D.btnIdx + 1 < D.nbtn ? D.btnIdx + 1 : D.btnIdx;
     else if (k == K_LEFT)
       D.btnIdx = D.btnIdx > 0 ? D.btnIdx - 1 : 0;
     else if (k == K_UP) {
-      if (SB_REMOTE_PAD && strcmp(D.p.it.type, "tv")) {
+      if (D.previewable) {
         D.zone = -1;
         paint();
         return 1;
@@ -1972,14 +2002,14 @@ static void tick(float dt) {
       if (b->kind == B_PLAY && D.lblA.v > 0)
         lw += (hold_w() - lw) * D.lblA.v;
       float w = f ? BD + lw + 26 : BD;
-      qt_to(&b->x, x, 0.18f);
+      qt_to(&b->x, x, SB_REMOTE_PAD ? 0.12f : 0.18f);
       qt_tick(&b->x, dt);
       if (f) {
         fx = x;
         fw = w;
       }
       x += w + BG;
-      if (f && now - b->fAt >= 0.06)
+      if (f && now - b->fAt >= (SB_REMOTE_PAD ? 0.025 : 0.06))
         tween_to(&b->la, 1, 0.13f, EASE_IN_OUT);
       else if (!f)
         tween_to(&b->la, 0, 0.13f, EASE_IN_OUT); /* the name: after a beat, quicker away */
@@ -1988,7 +2018,7 @@ static void tick(float dt) {
       tween_tick(&b->fb, dt);
     }
     if (fi >= 0)
-      fpill_to(&D.pill, fx, 0, fw, BD, 0.17f);
+      fpill_to(&D.pill, fx, 0, fw, BD, SB_REMOTE_PAD ? 0.12f : 0.17f);
     else
       fpill_hide(&D.pill);
   }
@@ -2067,11 +2097,24 @@ static void btn_focus(int i, int b) {
     paint();
   }
 }
+#if SB_REMOTE_PAD
+static void preview_focus(int direction, int unused) {
+  (void)unused;
+  if (direction && detail_preview_on())
+    open_neighbor(direction, 0);
+}
+#endif
 static void season_focus(int i, int b) {
   (void)b;
   ptr_off();
   if (D.zone != 1 || D.seasonIdx != i) {
     D.zone = 1;
+#if SB_REMOTE_PAD
+    if (D.seasonIdx != i) {
+      D.seasonIdx = i;
+      queue_season();
+    }
+#endif
     paint();
   }
   (void)i;
@@ -2134,6 +2177,7 @@ static void draw_btns(float lx, int rtl) {
     if (D.col < 2) {
       float hw = b->f ? BD + lw + 26 : BD;
       hit_add(rtl ? x + BD - hw : x, 0, hw, BD, btn_focus, NULL, i, 0);
+      hit_native_last(D.zone == 0 && D.btnIdx == i);
     }
     int eyeOn = DC.wNow;
     {
@@ -2179,16 +2223,15 @@ static void draw_btns(float lx, int rtl) {
     }
   }
 }
-/* a film page's focus hint and, once the action row is active, its reviews hint */
+/* Down from the action row opens a film's reviews. */
 static void film_hint(void) {
   if (D.zone != D.zoneWas) {
     D.zoneWas = D.zone;
     D.zone0At = app_now();
   }
   char im[32];
-  int browse = D.zone == -1;
   int reviews = !is_series() && D.zone == 0 && app_now() - D.zone0At > 1.0 && imdb_of(im, sizeof im)[0];
-  int on = (browse || reviews) && revpanel_page_k() <= 0 && !D.playHold && D.hk.v < 0.01f && !streams_open();
+  int on = reviews && revpanel_page_k() <= 0 && !D.playHold && D.hk.v < 0.01f && !streams_open();
   tween_to(&D.revHintA, on ? 1 : 0, on ? 0.5f : 0.2f, EASE_IN_OUT);
   tween_tick(&D.revHintA, app_dt());
   float a = D.revHintA.v;
@@ -2196,11 +2239,9 @@ static void film_hint(void) {
     return;
   static char tx[64];
   static unsigned lg;
-  static int txBrowse = -1;
-  if (lg != i18n_gen() || txBrowse != browse || !tx[0]) {
+  if (lg != i18n_gen() || !tx[0]) {
     lg = i18n_gen();
-    txBrowse = browse;
-    snprintf(tx, sizeof tx, "%s", browse ? T("Browse titles") : T("Reviews"));
+    snprintf(tx, sizeof tx, "%s", T("Reviews"));
     text_upper(tx, sizeof tx);
   }
   float t = (float)app_now(), b = 0.5f - 0.5f * cosf(t * 6.2832f / 1.6f), cx = SB_W / 2, y = SB_H - 112 + 10 * (1 - a);
@@ -2208,11 +2249,6 @@ static void film_hint(void) {
   gfx_rrect_v(0, SB_H - 220, SB_W, 220, 0, BLACK_A(0), BLACK_A(150)); /* the foot darkened a little, for the words */
   text_draw(tx, cx, y, 20, 700, WHITE_A(225), 3.2f, 0, ALIGN_CENTER);
   float cy = y + text_line_height(20) + 12 + 6 * b;
-  if (browse) {
-    icon_draw("k_left", cx - 32, cy - 11, 22, WHITE_A(225));
-    icon_draw("k_right", cx + 10, cy - 11, 22, WHITE_A(225));
-    cy += 24;
-  }
   uint32_t c = WHITE_A((int)(150 + 105 * b)); /* the chevron: two strokes, down a little and brighter on each breath */
   for (int k = 0; k < 2; k++) {
     float s0 = k ? 1 : -1;
@@ -2367,6 +2403,71 @@ static void face_none(float x, float y) {
 }
 static float OUTK; /* Back: how far the page is through leaving (0 while it is the page) */
 static void draw_page(void);
+#if SB_REMOTE_PAD
+static void draw_preview(void) {
+  const float inset = 112, gap = 20, y = 76, w = SB_W - 2 * inset, h = SB_H - 168, radius = 26;
+  int rtl = app_rtl();
+  /* The surrounding canvas is part of the carousel. Only the selected card can show video. */
+  gfx_rect(0, 0, SB_W, SB_H, RGB(13, 16, 25));
+  gfx_rrect(inset, y, w, h, radius, RGB(33, 38, 51));
+  dc_check();
+  const char *picture = DC.previewArt[0] ? DC.previewArt : DC.cover;
+  GLuint art = *picture ? img_get_shaped(picture, 1280, 688, 20, 1) : 0;
+  if (!art && *picture && img_shaped_loaded(picture, 480, 258, 8, 1))
+    art = img_get_shaped(picture, 480, 258, 8, 1);
+  if (art)
+    ph_picture(art, inset, y, w, h, radius, WHITE_A(255));
+
+  /* Keep the video window at the same place as its hole once the horizontal glide is over. */
+  if (!OUTK && !slideT.on) {
+    btr_card_rect(inset, y, w, h);
+    float video = btr_card_alpha();
+    if (video > 0.001f)
+      gfx_hole(inset, y, w, h, radius, video);
+  }
+  gfx_rrect_v(inset, y, w, h, radius, BLACK_A(0), BLACK_A(235));
+  gfx_rrect_h(inset, y, w, h, radius, BLACK_A(rtl ? 0 : 108), BLACK_A(rtl ? 108 : 0));
+
+  float anchor = rtl ? SB_W - inset - 58 : inset + 58;
+  int align = rtl ? ALIGN_RIGHT : ALIGN_LEFT;
+  float titleY = y + h - 336, titleW = w * 0.54f;
+  float logoAspect;
+  GLuint logo = D.logoUrl[0] ? img_get(D.logoUrl, 520, 175, &logoAspect) : 0;
+  if (logo && logoAspect > 0) {
+    float logoW = fminf(480, 122 * logoAspect), logoH = logoW / logoAspect;
+    gfx_image(logo, rtl ? anchor - logoW : anchor, titleY + 122 - logoH, logoW, logoH, 0, WHITE_A(255),
+              0, 0, 1, 1);
+  } else {
+    int lines = text_wrap_count(DC.name, titleW, 2, 58, 800, 0);
+    text_draw_wrapped(DC.name, anchor, titleY + 122 - lines * 62, titleW, 2, 58, 800, WHITE_A(255), 0, align, 62);
+  }
+  meta_draw_p(&DC.mp[logo != 0], anchor, titleY + 138, WHITE_A(230), align);
+  if (*DC.desc)
+    text_draw_wrapped(DC.desc, anchor, titleY + 179, titleW, 3, 24, 400, WHITE_A(235), 0, align, 31);
+  key_hint(anchor, y + h - 39, K_OK, T("Open details"), WHITE_A(245), rtl);
+  hit_add(inset, y, w, h, preview_focus, NULL, 0, 0);
+  hit_native_last(1);
+
+  for (int i = 0; i < 2; i++) {
+    if (!D.hasNeighbor[i])
+      continue;
+    int onRight = i != rtl;
+    float slot = onRight ? inset + w + gap : 0;
+    float edge = onRight ? slot : inset - gap - w;
+    gfx_rrect(edge, y + 22, w, h - 44, radius, RGB(33, 38, 51));
+    const char *side = D.neighborArt[i];
+    GLuint still = *side ? img_get_shaped(side, 480, 258, 8, 1) : 0;
+    if (still)
+      ph_picture(still, edge, y + 22, w, h - 44, radius, WHITE_A(155));
+    float cx = slot + (inset - gap) / 2;
+    float cy = y + h / 2;
+    gfx_circle(cx, cy, 21, BLACK_A(190));
+    icon_draw(onRight ? "k_right" : "k_left", cx - 13, cy - 13, 26, WHITE_A(245));
+    hit_add(slot, y + 22, inset - gap, h - 44, preview_focus, NULL, i ? 1 : -1, 0);
+    hit_native_last(0);
+  }
+}
+#endif
 static void draw(void) {
   float k = 1;
   if (slideT.on) {
@@ -2377,7 +2478,20 @@ static void draw(void) {
     gfx_opacity_push(0.15f + 0.85f * k);
     gfx_offset_push(slideDir * 140 * (1 - k), 0);
   }
-  draw_page();
+#if SB_REMOTE_PAD
+  if (detail_preview_on())
+    draw_preview();
+  else
+#endif
+  {
+    if (D.detailsIn.on && !OUTK) {
+      timer_tick(&D.detailsIn, app_dt());
+      gfx_opacity_push(0.7f + 0.3f * ease_apply(EASE_OUT, timer_x(&D.detailsIn)));
+      draw_page();
+      gfx_opacity_pop();
+    } else
+      draw_page();
+  }
   if (k < 1) {
     gfx_offset_pop();
     gfx_opacity_pop();
@@ -2676,6 +2790,7 @@ static void draw_page(void) {
       if (ea < 0.01f)
         continue;
       hit_add(x, sy, ws[i], h, season_focus, season_act, i, 0);
+      hit_native_last(D.zone == 1 && i == D.seasonIdx);
       if (ea < 1)
         gfx_opacity_push(ea);
       gfx_rrect(x, sy, ws[i], h, 30, cur && D.zone != 1 ? acc_a(0.38f) : WHITE_A(26));
@@ -2749,14 +2864,13 @@ static void draw_page(void) {
           ep_hint(x, ey + 12, rtl); /* (Down: its reviews) */
         lift_end(lk, x, ey + 12, 589, 331, 18);
         hit_add(x, ey + 12, 589, 331 + 18 + text_line_height(31), ep_focus, NULL, i, 0);
+        hit_native_last(i == fe);
       }
     gfx_offset_pop();
     gfx_opacity_pop();
     gfx_clip_pop();
   }
   gfx_offset_pop();
-  if (D.zone == -1 && PK <= 0.001f)
-    gfx_ring_out(28, 64, SB_W - 56, SB_H - 128, 30, 3, WHITE_A(190)); /* the movie page is the current selection */
   film_hint();
   if (PK > 0.001f) {
     hit_trim(pageHits);

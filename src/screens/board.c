@@ -34,6 +34,15 @@
 #include "core/bgtrailer.h"
 #include "core/anime_page.h"
 #include "core/anime_taste.h"
+#ifdef SB_TVOS_REPO
+#define BOARD_TAB_DUR 0.26f
+#define BOARD_ROW_DUR 0.18f
+#define BOARD_ROW_DELAY 0.02f
+#else
+#define BOARD_TAB_DUR 0.5f
+#define BOARD_ROW_DUR 0.38f
+#define BOARD_ROW_DELAY 0.05f
+#endif
 #include "core/anime_addon.h"
 #include "core/anime_map.h"
 #include <strings.h>
@@ -349,15 +358,20 @@ static const Item *focused_of(Board *b) {
 }
 /* this build: the title page's left / right, as Apple TV+'s: the next title of the row (or billboard) it was opened
    from becomes the focus there, and is handed back to open */
-int board_neighbor(int scr, int dir, Item *out) {
+static int neighbor(int scr, const char *id, int dir, Item *out, int move) {
   Board *b = scr == SCR_HOME ? &boards[0] : scr == SCR_DISC ? &boards[discBoard] : scr == SCR_COL ? &boards[2] : NULL;
   if (!b)
     return 0;
-  if (spotOn(b) && lay0(b) && b->nfeat > 1) {
-    b->featIdx = (b->featIdx + dir + b->nfeat) % b->nfeat;
-    for (int i = 0; i < NFEAT; i++)
-      tween_set(&b->dotW[i], i == b->featIdx ? 34 : 10);
-    *out = b->feat[b->featIdx];
+  if (spotOn(b) && lay0(b)) {
+    if (b->nfeat <= 1 || (id && strcmp(id, b->feat[b->featIdx].id)))
+      return 0;
+    int next = (b->featIdx + dir + b->nfeat) % b->nfeat;
+    if (move) {
+      b->featIdx = next;
+      for (int i = 0; i < NFEAT; i++)
+        tween_set(&b->dotW[i], i == next ? 34 : 10);
+    }
+    *out = b->feat[next];
     return 1;
   }
   if (b->rowIdx >= b->n)
@@ -366,12 +380,26 @@ int board_neighbor(int scr, int dir, Item *out) {
   int c = r->col + dir;
   if (r->ntiles || c < 0 || c >= r->items.n)
     return 0;
+  if (id && (r->col < 0 || r->col >= r->items.n || strcmp(id, r->items.items[r->col].id)))
+    return 0;
   const Item *it = &r->items.items[c];
   if (!it->id[0] || card_is_channel(it))
     return 0;
-  r->col = c;
+  if (move) {
+    r->col = c;
+    if (id) {
+      tween_set(&r->off, c * step_of(r));
+      tween_set(&r->pos, (float)c);
+    }
+  }
   *out = *it;
   return 1;
+}
+int board_neighbor(int scr, int dir, Item *out) {
+  return neighbor(scr, NULL, dir, out, 1);
+}
+static int board_title_neighbor(const Item *current, int dir, Item *out, int move) {
+  return neighbor(app_back_top(), current->id, dir, out, move);
 }
 const Item *board_next_item(void) {
   Board *b = cur();
@@ -503,8 +531,9 @@ static void row_set_def(Row *r, const CatalogDef *def) {
 static void slide_row_k(Row *r, int force) {
   float off = r->col > 0 ? r->col * step_of(r) : 0;
   if (force || !app_ptr_hold()) {
-    tween_to(&r->off, off, 0.34f, EASE_GLIDE); /* this build: a glide, not a jump (.18 s, front-loaded, read as one) */
-    tween_to(&r->pos, r->col > 0 ? (float)r->col : 0, 0.34f, EASE_GLIDE);
+    float duration = SB_REMOTE_PAD ? 0.21f : 0.34f;
+    tween_to(&r->off, off, duration, EASE_GLIDE);
+    tween_to(&r->pos, r->col > 0 ? (float)r->col : 0, duration, EASE_GLIDE);
   }
   if (r->popCol != r->col) {
     r->popCol = r->col;
@@ -2129,7 +2158,7 @@ static GLuint bill_art(const char *url) {
                                  bill_hi() ? 28 : 20, 2)
                 : 0;
 }
-#if SB_WINDOWED
+#if SB_WINDOWED || SB_REMOTE_PAD
 static void bill_focus(int i, int c) {
   (void)c;
   Board *b = cur();
@@ -2138,9 +2167,13 @@ static void bill_focus(int i, int c) {
   topnav_leave();
   if (b->billBtn != i) {
     b->billBtn = i;
+#if !SB_REMOTE_PAD
     sound_focus();
+#endif
   }
 }
+#endif
+#if SB_WINDOWED
 static void bill_open(int a, int c) {
   (void)a;
   (void)c;
@@ -2151,6 +2184,7 @@ static void bill_open(int a, int c) {
 }
 #endif
 static void bill_draw(Board *b) {
+  int active = cur() == b && spotOn(b);
   float a = b->spotA.v;
   if (a <= 0.002f || !b->nfeat)
     return;
@@ -2247,8 +2281,20 @@ static void bill_draw(Board *b) {
                         DLH);
     gfx_opacity_pop();
   }
-  int f = spotOn(b) && !topNav.active;
+  int f = active && !topNav.active;
   float pw = bill_btn_w(1), mw = bill_btn_w(0);
+#if SB_REMOTE_PAD
+  if (active) {
+    float px = rtl ? X + W - 60 - pw : X + 60;
+    float mx = rtl ? px - 18 - mw : px + pw + 18;
+    hit_add(px, Y, pw, by - Y - 8, bill_focus, NULL, -1, 0);
+    hit_native_last(f && b->billBtn < 0);
+    hit_add(px, by, pw, 66, bill_focus, NULL, 0, 0);
+    hit_native_last(f && b->billBtn == 0);
+    hit_add(mx, by, mw, 66, bill_focus, NULL, 1, 0);
+    hit_native_last(f && b->billBtn == 1);
+  }
+#endif
 #if SB_WINDOWED
   if (spotOn(b) &&
       a > 0.99f) { /* a desktop: the picture opens the title, its buttons and dots are pointed at and clicked */
@@ -2522,7 +2568,7 @@ static void board_enter_k(Board *b) {
     }
   } /* arriving on the spotlight: the rows start where they will rest (no slide down after) */
   if (app_splash_done)
-    timer_start(&b->fade, 0.5f); /* every switch to this tab: the rows rise in one after another (row_in) */
+    timer_start(&b->fade, BOARD_TAB_DUR);
 #if SB_PRECISE_POINTER_NAV
   if (!b->pointerBrowse)
 #endif
@@ -3700,7 +3746,7 @@ static void home_card_click(int ri, int col) {
 }
 #endif
 
-static void card_hit(float x, float y, float w, float h, int ri, int col) {
+static void card_hit(Board *b, float x, float y, float w, float h, int ri, int col) {
 #if SB_PRECISE_POINTER_NAV
   if (SCR == SCR_HOME) {
     hit_add(x, y, w, h, card_focus, home_card_click, ri, col);
@@ -3714,6 +3760,8 @@ static void card_hit(float x, float y, float w, float h, int ri, int col) {
   }
 #endif
   hit_add(x, y, w, h, card_focus, NULL, ri, col);
+  if (SB_REMOTE_PAD && cur() == b && !spotOn(b))
+    hit_native_last(focusOn(b) && ri == b->rowIdx && col == b->rows[ri].col);
 }
 
 static void card_peek(Board *b, const Row *r, int ri, int i, float x, float cw, int opens) {
@@ -4126,7 +4174,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
       x = SB_W - x - cw; /* (the ones after it close the gap) */
     int load = near && i >= loadCol - 2 && i < loadCol + 9;
     if (active && i == r->col) {
-      card_hit(rtl ? x - ex : x, cy, cw + ex, ch, ri, i);
+      card_hit(b, rtl ? x - ex : x, cy, cw + ex, ch, ri, i);
       card_peek(b, r, ri, i, x, cw, 1);
       continue;
     }
@@ -4135,14 +4183,14 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
       int hold;
       const CardPrep *cp = row_prep(r, i, load, &hold, NULL);
       float ox = rtl ? x - exi : x, ow = cw + exi, eki = exi / (CARD_OPEN_W - cw);
-      card_hit(ox, cy, ow, ch, ri, i);
+      card_hit(b, ox, cy, ow, ch, ri, i);
       gfx_rrect(ox, cy, ow, ch, CARD_R, PAGE2);
       card_wide(b, r, &r->items.items[i], cp, x, ox, ow, cy, cw, ch, eki, rtl, 0);
       if (b->cine)
         cine_card_art(&r->items.items[i], ox, cy, ow, ch, eki, rtl);
       continue;
     }
-    card_hit(x, cy, cw, ch, ri, i);
+    card_hit(b, x, cy, cw, ch, ri, i);
     card_peek(b, r, ri, i, x, cw, 1); /* the focused card is drawn last, over its neighbours as it grows */
     int hold;
     const CardPrep *cp = row_prep(r, i, load, &hold, NULL);
@@ -4281,7 +4329,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
         if (rtl)
           x = SB_W - x - cw;
         unsigned long long lk = lift_key(r, i);
-        card_hit(x, cy, cw, ch, ri, i);
+        card_hit(b, x, cy, cw, ch, ri, i);
         card_peek(b, r, ri, i, x, cw, 0);
         lift_begin(lk, on, 0, x, cy, cw, ch, CARD_R);
         GLuint tx = f->cover[0] && near ? img_get_shaped(f->cover, (int)cw, (int)ch, CARD_R, fit) : 0;
@@ -4306,7 +4354,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
       x = SB_W - x - cw;
     if (x + cw > 0 && x < SB_W) {
       unsigned long long lk = lift_key(r, i);
-      card_hit(x, cy, cw, ch, ri, i);
+      card_hit(b, x, cy, cw, ch, ri, i);
       card_peek(b, r, ri, i, x, cw, 0);
       if (ca < 1)
         gfx_opacity_push(ca);
@@ -4477,11 +4525,10 @@ static void board_draw(void) {
     if (r->hidden)
       continue;
     float h = row_h(r);
-    /* a tab switch: each row in view rises 28 px and fades in, 50 ms after the one above (0.32 s each, the glide's
-     * curve) */
+    /* On a tab switch, the visible rows rise and fade in with a stagger. */
     float rk = 1, rdy = 0;
     if (b->fade.on) {
-      float t = (timer_x(&b->fade) * 0.5f - 0.05f * (vis < 4 ? vis : 4)) / 0.38f;
+      float t = (timer_x(&b->fade) * BOARD_TAB_DUR - BOARD_ROW_DELAY * (vis < 4 ? vis : 4)) / BOARD_ROW_DUR;
       rk = ease_apply(EASE_CSS_EASEOUT, t < 0 ? 0 : t > 1 ? 1 : t);
       rdy = 28 * (1 - rk);
     }
@@ -4795,9 +4842,12 @@ void board_refresh_quiet(void) {
   b->libVer = lib_version();
   load_catalog_rows(b, b->kind == 1, b->n > 0);
 }
-Screen homeScreen = { enter_home, NULL, key_home, board_tick, board_draw, focused_cur, NULL, NULL, board_origin };
-Screen colScreen = { enter_col, NULL, key_col, board_tick, board_draw, focused_cur, NULL, NULL, board_origin };
-Screen discScreen = { enter_disc, NULL, key_disc, board_tick, board_draw, focused_cur, NULL, NULL, board_origin };
+Screen homeScreen = { enter_home, NULL, key_home, board_tick, board_draw, focused_cur, NULL, NULL, board_origin,
+                      .title_neighbor = board_title_neighbor };
+Screen colScreen = { enter_col, NULL, key_col, board_tick, board_draw, focused_cur, NULL, NULL, board_origin,
+                     .title_neighbor = board_title_neighbor };
+Screen discScreen = { enter_disc, NULL, key_disc, board_tick, board_draw, focused_cur, NULL, NULL, board_origin,
+                      .title_neighbor = board_title_neighbor };
 __attribute__((constructor)) static void board_kinds(void) {
   boards[0].kind = 0;
   boards[1].kind = 1;

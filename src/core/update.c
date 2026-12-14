@@ -39,6 +39,14 @@ float key_hint(float x, float y, int key, const char *label, uint32_t col,
 #define PKG_KIND SB_PKG_KIND
 #define PKG_KIND_LEN (sizeof PKG_KIND - 1)
 
+#ifdef SB_TVOS_REPO
+#define TVOS_RELEASES "https://github.com/" SB_TVOS_REPO "/releases"
+#define UPD_GH "https://api.github.com/repos/" SB_TVOS_REPO "/releases?per_page=10"
+#define UPDATE_VERSION_KEY "tvosReleaseAvailable"
+#define UPDATE_CHECKED_KEY "tvosReleasesCheckedAt"
+#else
+#define UPDATE_VERSION_KEY "updVer"
+#define UPDATE_CHECKED_KEY "updAt"
 #define UPD_GH                                                                                                 \
   "https://api.github.com/repos/betterstremio/origin/releases?per_page=5" /* one tag per version, one file per \
                                                                              platform: PKG_KIND picks ours */
@@ -48,6 +56,7 @@ float key_hint(float x, float y, int key, const char *label, uint32_t col,
    windows_setup.exe.json). The release list is asked only when the website has nothing for this package. */
 #define UPD_MAN "https://betterstremio.github.io/webos/api/apps/" SB_APP_ID "/manifest.json"
 #define UPD_PKG "https://betterstremio.github.io/updates/" SB_APP_ID "/%s.json" /* %s: PKG_KIND without its "_" */
+#endif
 typedef struct {
   char ver[24], url[512], sha[72];
   char notes[5][256];
@@ -80,6 +89,20 @@ static void changed(void) {
   U.serial++;
 }
 static int ver_cmp(const char *a, const char *b);
+#ifdef SB_TVOS_REPO
+static int tvos_version_ok(const char *version) {
+  if (!version)
+    return 0;
+  if (upd_ver_ok(version))
+    return 1;
+  const char *dot = strchr(version, '.');
+  if (!dot || strchr(dot + 1, '.') || strlen(version) > 13)
+    return 0;
+  char expanded[24];
+  snprintf(expanded, sizeof expanded, "%s.0", version);
+  return upd_ver_ok(expanded);
+}
+#endif
 static double now_ms(void) {
   struct timespec t;
   clock_gettime(CLOCK_REALTIME, &t);
@@ -102,12 +125,28 @@ static void read_current(void) {
       fclose(f);
     cJSON *j = cJSON_Parse(b);
     cJSON *v = cJSON_GetObjectItemCaseSensitive(j, "version");
+#ifdef SB_TVOS_REPO
+    cJSON *release = cJSON_GetObjectItemCaseSensitive(j, "releaseVersion");
+    if (cJSON_IsString(release) && tvos_version_ok(release->valuestring))
+      v = release;
+#endif
     if (cJSON_IsString(v) && v->valuestring) {
       snprintf(U.cur, sizeof U.cur, "%s", v->valuestring);
+#ifdef SB_TVOS_REPO
+      if (v != release) {
+        if (!strcmp(U.cur, "3.2.1"))
+          strcpy(U.cur, "1.0");
+        else if (!strcmp(U.cur, "3.2.2"))
+          strcpy(U.cur, "1.1");
+        else
+          U.cur[0] = 0;
+      }
+#endif
       snprintf(U.appinfo, sizeof U.appinfo, "%s", p);
     }
     cJSON_Delete(j);
   }
+#ifndef SB_TVOS_REPO
   if (!U.cur[0]) {
     char p[1200];
     snprintf(p, sizeof p, "%s/../VERSION", plat_asset_dir());
@@ -118,6 +157,7 @@ static void read_current(void) {
       fclose(f);
     }
   }
+#endif
   {
     char w[1200], sh[1200];
     snprintf(w, sizeof w, "%s/relaunch.wait", plat_data_dir());
@@ -126,9 +166,9 @@ static void read_current(void) {
       unlink(sh);
   } /* the script that opened the app again after its update: done once it stops waiting */
   /* a remembered update that is now installed (or older) is forgotten */
-  const char *uv = store_get("updVer", "");
+  const char *uv = store_get(UPDATE_VERSION_KEY, "");
   if (*uv && U.cur[0] && ver_cmp(uv, U.cur) <= 0)
-    store_remove("updVer");
+    store_remove(UPDATE_VERSION_KEY);
 }
 const char *update_current(void) {
   read_current();
@@ -279,7 +319,7 @@ static int new_app_has(const char *ver) {
 static void done(const Rel *best, int manual) {
   char at[32];
   snprintf(at, sizeof at, "%.0f", now_ms());
-  store_set("updAt", at);
+  store_set(UPDATE_CHECKED_KEY, at);
   if (best && best->newId && new_app_has(best->ver)) {
     fprintf(stderr, "[update] %s is already installed as %s: nothing to offer\n", best->ver, SB_NEW_APP_ID);
     best = NULL;
@@ -289,7 +329,7 @@ static void done(const Rel *best, int manual) {
     U.avail = *best;
     U.has = 1;
     U.state = UPD_AVAIL;
-    store_set("updVer", best->ver);
+    store_set(UPDATE_VERSION_KEY, best->ver);
     fprintf(stderr, "[update] %s available (running %s)\n", best->ver, U.cur);
     if (best->newId)
       fprintf(stderr, "[update] %s is under the new app id %s: installing it beside this one\n", best->ver,
@@ -304,7 +344,7 @@ static void done(const Rel *best, int manual) {
     int none = best || reached;
     U.has = 0;
     U.state = none ? UPD_NONE : UPD_ERROR;
-    store_remove("updVer");
+    store_remove(UPDATE_VERSION_KEY);
     fprintf(stderr, "[update] %s\n", none ? "up to date" : "could not check");
     if (manual)
       toast(T(none ? "You have the latest version" : "Could not check for updates"), 2000, NULL);
@@ -319,6 +359,7 @@ static int auto_on(void) {
 }
 static void on_releases(int st, const unsigned char *body, size_t len, void *ud);
 static int is_hex64(const char *s);
+#ifndef SB_TVOS_REPO
 static void on_manifest(int st, const unsigned char *body, size_t len, void *ud) {
   (void)len;
   int manual = (int)(size_t)ud;
@@ -366,6 +407,7 @@ static void on_manifest(int st, const unsigned char *body, size_t len, void *ud)
     net_get_timeout(gh ? gh : UPD_GH, 15000, on_releases, ud);
   } /* no manifest, or none for this package: the release list */
 }
+#endif
 static int is_hex64(const char *s) {
   for (int i = 0; i < 64; i++)
     if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f')))
@@ -385,13 +427,30 @@ static void on_releases(int st, const unsigned char *body, size_t len, void *ud)
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(r, "draft")) ||
         cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(r, "prerelease")))
       continue;
+#ifdef SB_TVOS_REPO
+    cJSON *tag = cJSON_GetObjectItemCaseSensitive(r, "tag_name");
+    if (!cJSON_IsString(tag) || tag->valuestring[0] != 'v' || !tvos_version_ok(tag->valuestring + 1))
+      continue;
+#endif
     cJSON_ArrayForEach(a, cJSON_GetObjectItemCaseSensitive(r, "assets")) {
       cJSON *nm = cJSON_GetObjectItemCaseSensitive(a, "name"), *dg = cJSON_GetObjectItemCaseSensitive(a, "digest"),
             *du = cJSON_GetObjectItemCaseSensitive(a, "browser_download_url");
       if (!cJSON_IsString(nm) || !cJSON_IsString(dg) || !cJSON_IsString(du))
         continue;
       const char *n = nm->valuestring;
-      int x, y, z, used = 0, nw = 0;
+      char ver[24];
+      int nw = 0;
+#ifdef SB_TVOS_REPO
+      cJSON *state = cJSON_GetObjectItemCaseSensitive(a, "state");
+      if (strcmp(n, "Stremio-tvOS.ipa") || !cJSON_IsString(state) || strcmp(state->valuestring, "uploaded"))
+        continue;
+      char expected[160];
+      snprintf(expected, sizeof expected, TVOS_RELEASES "/download/%s/Stremio-tvOS.ipa", tag->valuestring);
+      if (strcmp(du->valuestring, expected))
+        continue;
+      snprintf(ver, sizeof ver, "%s", tag->valuestring + 1);
+#else
+      int x, y, z, used = 0;
       const char *pre = SB_APP_ID "_";
       if (SB_BRIDGE && !strncmp(n, SB_NEW_APP_ID "_", sizeof SB_NEW_APP_ID))
         pre = SB_NEW_APP_ID "_", nw = 1;
@@ -407,10 +466,10 @@ static void on_releases(int st, const unsigned char *body, size_t len, void *ud)
         if (used < 0)
           continue;
       }
+      snprintf(ver, sizeof ver, "%.*s", used, n + pl);
+#endif
       if (strncmp(dg->valuestring, "sha256:", 7) || !is_hex64(dg->valuestring + 7))
         continue;
-      char ver[24];
-      snprintf(ver, sizeof ver, "%.*s", used, n + pl);
       int c = has ? ver_cmp(ver, best.ver) : 1;
       if (c < 0 || (c == 0 && !(nw && !best.newId)))
         continue; /* newest wins; on the same version the new id does */
@@ -432,8 +491,8 @@ void update_check(int manual) {
   if (U.state == UPD_CHECKING || U.state == UPD_INSTALLING)
     return;
   const char *gh = getenv("SB_UPD_GH"); /* development: another release list (a local server) */
-  if (!manual && !forceCheck && !gh && now_ms() - atof(store_get("updAt", "0")) < 6 * 3600000.0 &&
-      !*store_get("updVer", "")) {
+  if (!manual && !forceCheck && !gh && now_ms() - atof(store_get(UPDATE_CHECKED_KEY, "0")) < 6 * 3600000.0 &&
+      !*store_get(UPDATE_VERSION_KEY, "")) {
     U.state = UPD_IDLE;
     return;
   }
@@ -441,6 +500,9 @@ void update_check(int manual) {
   U.msg[0] = 0;
   reached = 0;
   changed();
+#ifdef SB_TVOS_REPO
+  net_get_timeout(gh ? gh : UPD_GH, 15000, on_releases, (void *)(size_t)manual);
+#else
   const char *mf =
       getenv("SB_UPD_MAN"); /* development: another manifest; SB_UPD_GH alone tests the release list by itself */
   static char pkgMan[256];
@@ -450,6 +512,7 @@ void update_check(int manual) {
                     (void *)(size_t)manual);
   else
     net_get_timeout(gh ? gh : UPD_GH, 15000, on_releases, (void *)(size_t)manual);
+#endif
 }
 
 /* ---- install ---- */
@@ -578,6 +641,11 @@ static void open_ipa(void) {
     open_in_browser("");
 }
 #endif
+#ifdef SB_TVOS_REPO
+void update_open_releases(void) {
+  app_open_external(TVOS_RELEASES, T("GitHub Releases"));
+}
+#endif
 void update_install(void) {
   if (app_now() - U.openAt < 0.9)
     return; /* the OK that opened this page */
@@ -589,6 +657,11 @@ void update_install(void) {
     return; /* (a check under way may still change what is offered) */
 #if SB_UPDATE_HANDOFF /* (iOS: AltStore or SideStore fetch and install the IPA; else the browser downloads it) */
   open_ipa();
+  return;
+#elif defined(SB_TVOS_REPO)
+  char page[192];
+  snprintf(page, sizeof page, TVOS_RELEASES "/tag/v%s", U.avail.ver);
+  app_open_external(page, T("GitHub Releases"));
   return;
 #elif SB_UPDATE_BY_SIDELOAD
   snprintf(U.msg, sizeof U.msg, "%s", T("Install the new version the same way you installed this one"));
