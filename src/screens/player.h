@@ -31,6 +31,7 @@ void player_key_cancel(void); /* input interrupted: release a temporary speed ho
 void player_tick(float dt);
 void player_draw(void);
 void player_touch(int type, float x, float y); /* a phone's finger on the film: 0 down, 1 moved, 2 up (layout units) */
+int player_remote_pad_touch(int type, float x); /* tvOS: drag the focused timeline with the Siri Remote touch surface */
 void player_touch2(int type, float x0, float y0, float x1, float y1); /* two fingers on the film: 0 the second lands, 1 moved, 2 one lifted (the pinch ends) */
 void player_touch_cancel(void); /* the system took the finger away, or a second finger came: drop what the finger started, act on nothing */
 /* the next play's captions when it is a trailer (type "other"): set before player_play, shown with the CC button; the

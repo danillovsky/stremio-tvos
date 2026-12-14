@@ -1,6 +1,11 @@
 /* Interface sounds: short soft taps as you move around (Settings > Audio > Interface sounds). */
 #ifndef SB_SOUND_H
 #define SB_SOUND_H
+#if SB_REMOTE_PAD
+#define UI_SOUND_DEFAULT "true"
+#else
+#define UI_SOUND_DEFAULT "false"
+#endif
 enum { SND_FOCUS, SND_TAB, SND_FILTER, SND_TOGGLE, SND_HOLD, SND_PLAY, SND_START, SND_N };
 void sound_play(int which); /* cheap: the work is on the sound thread; a sound asked twice within 60 ms plays once */
 void sound_focus(void); /* sound_play(SND_FOCUS) */

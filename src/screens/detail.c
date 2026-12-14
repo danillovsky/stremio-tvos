@@ -3,6 +3,9 @@
 #ifndef SB_WINDOWED
 #define SB_WINDOWED 0 /* target.h: 1 on a desktop window */
 #endif
+#ifndef SB_REMOTE_PAD
+#define SB_REMOTE_PAD 0
+#endif
 #define HOLD_STREAMS (SB_WINDOWED ? "Right-click for streams" : "Hold for streams")
 #include "screens/detail.h"
 #include "screens/cwmenu.h"
@@ -1437,7 +1440,7 @@ static void enter(const void *pp) {
   slideDir = detailSlide;
   detailSlide = 0;
   if (slideDir)
-    timer_start(&slideT, 0.42f);
+    timer_start(&slideT, 0.24f);
   else
     slideT.on = 0;
   if (pp)
@@ -1449,7 +1452,7 @@ static void enter(const void *pp) {
   D.gen++;
   D.ver++;
   D.openAt = app_now();
-  D.zone = 0;
+  D.zone = SB_REMOTE_PAD && strcmp(D.p.it.type, "tv") ? -1 : 0;
   D.btnIdx = 0;
   D.nbtn = 0;
   D.nppl = 0;
@@ -1626,6 +1629,18 @@ static void not_aired(const char *vid) {
   streams_empty_note(m); /* the list opens as usual; if nothing is there, these words take its place */
 }
 static int key_in(int k);
+static int open_neighbor(int key) {
+  int dir = (key == K_RIGHT) != (app_rtl() != 0) ? 1 : -1;
+  DetailParams next = {0};
+  if (!board_neighbor(app_back_top(), dir, &next.it))
+    return 0;
+  if (SB_REMOTE_PAD)
+    sound_focus();
+  detailSlide = dir;
+  leave();
+  app_go(SCR_DETAIL, &next, 1);
+  return 1;
+}
 int detail_page_btn_key(int k) {
   if (k != K_LEFT && k != K_RIGHT && k != K_OK)
     return 0;
@@ -1633,27 +1648,40 @@ int detail_page_btn_key(int k) {
   return key_in(k);
 }
 static int key_in(int k) {
+  if (D.zone == -1) { /* the title itself is focused first: left/right changes titles, Down reaches its actions */
+    if (k == K_LEFT || k == K_RIGHT) {
+      if (!open_neighbor(k))
+        nudge_start(&D.nudge, k);
+      return 1;
+    }
+    if (k == K_DOWN || k == K_OK) {
+      D.zone = 0;
+      D.btnIdx = 0;
+      paint();
+      return 1;
+    }
+    if (k == K_UP) {
+      topnav_focus();
+      return 1;
+    }
+    if (k == K_BACK)
+      return 0;
+    return 1;
+  }
   if (D.zone == 0) {
     int b0 = D.btnIdx;
-    if ((k == K_LEFT && D.btnIdx == 0) || (k == K_RIGHT && D.btnIdx + 1 >= D.nbtn)) {
-      /* this build: past the row's end, as Apple TV+'s page: the neighbouring title of the row it came from */
-      int dir = (k == K_RIGHT) != (app_rtl() != 0) ? 1 : -1;
-      Item nb;
-      if (board_neighbor(app_back_top(), dir, &nb)) {
-        DetailParams np;
-        memset(&np, 0, sizeof np);
-        np.it = nb;
-        detailSlide = dir;
-        leave(); /* (the same screen again: app_go leaves only another) */
-        app_go(SCR_DETAIL, &np, 1);
-        return 1;
-      }
-    }
+    if (!SB_REMOTE_PAD && ((k == K_LEFT && b0 == 0) || (k == K_RIGHT && b0 + 1 >= D.nbtn)) && open_neighbor(k))
+      return 1;
     if (k == K_RIGHT)
       D.btnIdx = D.btnIdx + 1 < D.nbtn ? D.btnIdx + 1 : D.btnIdx;
     else if (k == K_LEFT)
       D.btnIdx = D.btnIdx > 0 ? D.btnIdx - 1 : 0;
     else if (k == K_UP) {
+      if (SB_REMOTE_PAD && strcmp(D.p.it.type, "tv")) {
+        D.zone = -1;
+        paint();
+        return 1;
+      }
       if (D.nppl && 0) {
         D.zone = 3;
         D.pRingEnter = 1;
@@ -1944,7 +1972,7 @@ static void tick(float dt) {
       if (b->kind == B_PLAY && D.lblA.v > 0)
         lw += (hold_w() - lw) * D.lblA.v;
       float w = f ? BD + lw + 26 : BD;
-      qt_to(&b->x, x, 0.3f);
+      qt_to(&b->x, x, 0.18f);
       qt_tick(&b->x, dt);
       if (f) {
         fx = x;
@@ -1952,15 +1980,15 @@ static void tick(float dt) {
       }
       x += w + BG;
       if (f && now - b->fAt >= 0.06)
-        tween_to(&b->la, 1, 0.18f, EASE_IN_OUT);
+        tween_to(&b->la, 1, 0.13f, EASE_IN_OUT);
       else if (!f)
-        tween_to(&b->la, 0, 0.18f, EASE_IN_OUT); /* the name: after a beat, quicker away */
-      tween_to(&b->fb, f ? 1 : 0, 0.2f, EASE_IN_OUT);
+        tween_to(&b->la, 0, 0.13f, EASE_IN_OUT); /* the name: after a beat, quicker away */
+      tween_to(&b->fb, f ? 1 : 0, 0.14f, EASE_IN_OUT);
       tween_tick(&b->la, dt);
       tween_tick(&b->fb, dt);
     }
     if (fi >= 0)
-      fpill_to(&D.pill, fx, 0, fw, BD, GLIDE_DUR);
+      fpill_to(&D.pill, fx, 0, fw, BD, 0.17f);
     else
       fpill_hide(&D.pill);
   }
@@ -2151,16 +2179,16 @@ static void draw_btns(float lx, int rtl) {
     }
   }
 }
-/* a film's page: Down for its reviews, at the foot in the middle (where the streams' peek was): a soft shade, the
-   word spaced out, a thin chevron breathing downwards under it */
+/* a film page's focus hint and, once the action row is active, its reviews hint */
 static void film_hint(void) {
   if (D.zone != D.zoneWas) {
     D.zoneWas = D.zone;
     D.zone0At = app_now();
   }
   char im[32];
-  int on = !is_series() && D.zone == 0 && revpanel_page_k() <= 0 && !D.playHold && D.hk.v < 0.01f && !streams_open() &&
-           app_now() - D.zone0At > 1.0 && imdb_of(im, sizeof im)[0];
+  int browse = D.zone == -1;
+  int reviews = !is_series() && D.zone == 0 && app_now() - D.zone0At > 1.0 && imdb_of(im, sizeof im)[0];
+  int on = (browse || reviews) && revpanel_page_k() <= 0 && !D.playHold && D.hk.v < 0.01f && !streams_open();
   tween_to(&D.revHintA, on ? 1 : 0, on ? 0.5f : 0.2f, EASE_IN_OUT);
   tween_tick(&D.revHintA, app_dt());
   float a = D.revHintA.v;
@@ -2168,9 +2196,11 @@ static void film_hint(void) {
     return;
   static char tx[64];
   static unsigned lg;
-  if (lg != i18n_gen() || !tx[0]) {
+  static int txBrowse = -1;
+  if (lg != i18n_gen() || txBrowse != browse || !tx[0]) {
     lg = i18n_gen();
-    snprintf(tx, sizeof tx, "%s", T("Reviews"));
+    txBrowse = browse;
+    snprintf(tx, sizeof tx, "%s", browse ? T("Browse titles") : T("Reviews"));
     text_upper(tx, sizeof tx);
   }
   float t = (float)app_now(), b = 0.5f - 0.5f * cosf(t * 6.2832f / 1.6f), cx = SB_W / 2, y = SB_H - 112 + 10 * (1 - a);
@@ -2178,6 +2208,11 @@ static void film_hint(void) {
   gfx_rrect_v(0, SB_H - 220, SB_W, 220, 0, BLACK_A(0), BLACK_A(150)); /* the foot darkened a little, for the words */
   text_draw(tx, cx, y, 20, 700, WHITE_A(225), 3.2f, 0, ALIGN_CENTER);
   float cy = y + text_line_height(20) + 12 + 6 * b;
+  if (browse) {
+    icon_draw("k_left", cx - 32, cy - 11, 22, WHITE_A(225));
+    icon_draw("k_right", cx + 10, cy - 11, 22, WHITE_A(225));
+    cy += 24;
+  }
   uint32_t c = WHITE_A((int)(150 + 105 * b)); /* the chevron: two strokes, down a little and brighter on each breath */
   for (int k = 0; k < 2; k++) {
     float s0 = k ? 1 : -1;
@@ -2462,7 +2497,7 @@ static void draw_page(void) {
       drewLogo = 1;
     } else if (img_failed(D.logoUrl))
       D.logoUrl[0] = 0;
-    else if (now - D.openAt < 0.9) {
+    else if (!slideDir && now - D.openAt < 0.9) {
       y += nameH;
       drewLogo = 1;
     }
@@ -2720,6 +2755,8 @@ static void draw_page(void) {
     gfx_clip_pop();
   }
   gfx_offset_pop();
+  if (D.zone == -1 && PK <= 0.001f)
+    gfx_ring_out(28, 64, SB_W - 56, SB_H - 128, 30, 3, WHITE_A(190)); /* the movie page is the current selection */
   film_hint();
   if (PK > 0.001f) {
     hit_trim(pageHits);

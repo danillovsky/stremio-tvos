@@ -7,7 +7,7 @@
 #ifndef SB_SWIPE_H
 #define SB_SWIPE_H
 
-#define SW_GAP_MS 70 /* the least time between two steps handed out */
+#define SW_GAP_MS 110 /* the least time between two steps handed out */
 #define SW_MAX_QUEUE 3 /* steps waiting at most: a long fast swipe stops at about this many more than it shows */
 
 typedef struct {

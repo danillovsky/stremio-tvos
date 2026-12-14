@@ -30,6 +30,7 @@ Click the button and the `.ipa` file downloads directly. Then follow the [instal
 
 | Version | Date | What's new | Download |
 |---|---|---|---|
+| 1.1 | Dec 13, 2026 | Siri Remote timeline scrubbing, clearer focus in Continue Watching, more controlled scrolling, and faster title browsing with focus sounds | [Download IPA (19.8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.1/Stremio-tvOS.ipa) |
 | 1.0 | Dec 13, 2026 | First version: tvOS and Apple TV+ style interface, billboard with trailer on Home, Apple TV+ style title page, smooth transitions between titles, clean player, automatic subtitles, more precise Siri Remote, Apple TV stays awake during films, lighter on Apple TV HD | [Download IPA (19.8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa) |
 
 Full notes for each version are on the [Releases](https://github.com/danillovsky/stremio-tvos/releases) page.
@@ -260,6 +261,7 @@ Clique no botão e o arquivo `.ipa` baixa direto. Depois, siga a [instalação](
 
 | Versão | Data | Novidades | Download |
 |---|---|---|---|
+| 1.1 | 13/12/2026 | Arraste na linha do tempo com o Siri Remote, foco mais visível em Continuar assistindo, rolagem mais controlada e troca de títulos mais rápida com som de navegação | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.1/Stremio-tvOS.ipa) |
 | 1.0 | 13/12/2026 | Primeira versão: interface no estilo tvOS e Apple TV+, destaque com trailer no Início, página do título como no Apple TV+, transições suaves entre os títulos, player limpo, legendas automáticas, Siri Remote mais preciso, Apple TV acordado no filme e mais leve no Apple TV HD | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa) |
 
 Notas completas de cada versão na página de [Releases](https://github.com/danillovsky/stremio-tvos/releases).

@@ -179,7 +179,7 @@ void sound_play(int which) {
     return; /* two sounds only: the tabs' and one for everything else */
   if (which != SND_TAB)
     which = SND_FOCUS;
-  if (which < 0 || which >= SND_N || SDL_AtomicGet(&quiet) || !strcmp(store_get("uiSound", "false"), "false"))
+  if (which < 0 || which >= SND_N || SDL_AtomicGet(&quiet) || !strcmp(store_get("uiSound", UI_SOUND_DEFAULT), "false"))
     return;
   static double prev[SND_N], prevAny;
   double now = app_now();

@@ -7,6 +7,7 @@
    step (remote_pad_tick). A gesture that stepped by its touches is left alone, so nothing moves twice. Called on the
    main thread after the window exists. */
 #import <UIKit/UIKit.h>
+#include <math.h>
 #include <stdio.h>
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_syswm.h>
@@ -79,10 +80,12 @@ void tvos_remote_prepare(SDL_Window *w) {
 
 static Swipe pad; /* the Siri Remote's touch surface */
 static SDL_FingerID padFinger;
+static int padScrub;
 
 void remote_pad_reset(void) {
   swipe_reset(&pad);
   sysDir = 0;
+  padScrub = 0;
 }
 void lift_set_tilt(float x, float y, int on); /* ui/widgets.c: the focused card leans with the finger */
 static void tilt_from(float x, float y, int on) { /* how far the finger is from where the focus last stepped */
@@ -92,6 +95,8 @@ static void tilt_from(float x, float y, int on) { /* how far the finger is from 
 int remote_pad_event(const SDL_Event *e) {
   if (e->type == SDL_KEYDOWN) {
     int k = plat_map_key(&e->key);
+    if (padScrub && (k == K_OK || (k >= K_LEFT && k <= K_DOWN)))
+      return 1; /* the drag owns the timeline until lift */
     if ((k >= K_LEFT && k <= K_DOWN) || k == K_OK)
       swipe_cancel(&pad); /* a click on the surface (its edge is an arrow, its middle Select): not a swipe too */
     return 0;
@@ -99,6 +104,8 @@ int remote_pad_event(const SDL_Event *e) {
   if (e->type == SDL_FINGERDOWN || e->type == SDL_FINGERMOTION || e->type == SDL_FINGERUP)
     lastTouch = SDL_GetTicks();
   if (e->type == SDL_FINGERDOWN) {
+    if (padScrub)
+      return 1;
     padFinger = e->tfinger.fingerId;
     swipe_down(&pad, e->tfinger.x, e->tfinger.y, e->tfinger.timestamp);
     tilt_from(e->tfinger.x, e->tfinger.y, 1);
@@ -106,6 +113,23 @@ int remote_pad_event(const SDL_Event *e) {
   }
   if (e->type == SDL_FINGERMOTION || e->type == SDL_FINGERUP) {
     if (e->tfinger.fingerId == padFinger) { /* (one finger: a second is not a swipe) */
+      float x = e->tfinger.x, y = e->tfinger.y;
+      if (!padScrub && pad.down && !pad.dead && !pad.axis && fabsf(x - pad.x0) >= 0.05f &&
+          fabsf(x - pad.x0) > fabsf(y - pad.y0) && player_remote_pad_touch(0, pad.x0)) {
+        padScrub = 1;
+        swipe_cancel(&pad);
+        lift_set_tilt(0, 0, 0);
+      }
+      if (padScrub) {
+        sysDir = 0;
+        if (e->type == SDL_FINGERUP) {
+          swipe_up(&pad, x, y, e->tfinger.timestamp);
+          player_remote_pad_touch(2, x);
+          padScrub = 0;
+        } else
+          player_remote_pad_touch(1, x);
+        return 1;
+      }
       if (e->type == SDL_FINGERMOTION) {
         swipe_move(&pad, e->tfinger.x, e->tfinger.y, e->tfinger.timestamp);
         tilt_from(e->tfinger.x, e->tfinger.y, 1);
@@ -129,6 +153,8 @@ void remote_pad_tick(void) {
   if (sysDir) { /* the system saw a swipe: a step, unless the touches already made one (or a click ended it) */
     int k = sysDir;
     sysDir = 0;
+    if (padScrub)
+      return;
     int axis = k == K_LEFT || k == K_RIGHT ? 1 : 2, dir = k == K_LEFT || k == K_UP ? -1 : 1;
     int noTouches = !lastTouch || (Sint32)(sysAt - lastTouch) > TOUCH_FRESH_MS;
     if (noTouches || swipe_credit(&pad, axis, dir, now)) {

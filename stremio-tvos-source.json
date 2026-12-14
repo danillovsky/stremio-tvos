@@ -24,6 +24,16 @@
       ],
       "versions": [
         {
+          "version": "3.2.2",
+          "buildVersion": "3.2.2",
+          "date": "2026-12-13",
+          "localizedDescription": "Versão 1.1: arraste na barra de tempo com o Siri Remote, veja qual cartão está em foco em Continuar assistindo e passe pelos títulos com som de navegação e transições mais rápidas.",
+          "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.1/Stremio-tvOS.ipa",
+          "size": 19813134,
+          "minOSVersion": "15.0",
+          "sha256": "a63a3671b5e26a8a1b0d76acb00fc9f471a1116082f97d8cbc8083e1f30c2b7b"
+        },
+        {
           "version": "3.2.1",
           "buildVersion": "3.2.1",
           "date": "2026-12-13",
@@ -34,11 +44,11 @@
           "sha256": "7bdb2decf35719f76573cdc8cbd61aa75a871bb1d646d5880b83ec8049486d6d"
         }
       ],
-      "version": "3.2.1",
+      "version": "3.2.2",
       "versionDate": "2026-12-13",
-      "versionDescription": "Versão 1.0: interface no estilo tvOS e Apple TV+, Siri Remote mais preciso, legendas automáticas, Apple TV acordado no filme e mais leve no Apple TV HD.",
-      "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa",
-      "size": 19812889,
+      "versionDescription": "Versão 1.1: arraste na barra de tempo com o Siri Remote, veja qual cartão está em foco em Continuar assistindo e passe pelos títulos com som de navegação e transições mais rápidas.",
+      "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.1/Stremio-tvOS.ipa",
+      "size": 19813134,
       "minOSVersion": "15.0"
     }
   ],

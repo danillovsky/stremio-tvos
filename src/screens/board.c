@@ -38,6 +38,10 @@
 #include "core/anime_map.h"
 #include <strings.h>
 
+#ifndef SB_REMOTE_PAD
+#define SB_REMOTE_PAD 0
+#endif
+
 #define MAXROWS 64 /* (a catalog answer packs its row in 6 bits: 64 is the most) */
 #define SPOT_ROW 255 /* (a details answer for a spotlight title, in place of its row) */
 #define ROWS_TOP 478.0f /* a focused row ends ~80 px above the bottom edge */
@@ -4210,7 +4214,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
     float hp = app_hold_progress();
     unsigned long long lk = lift_key(r, r->col);
     lift_begin_z(lk, 1, hp, ox, cy, ow, ch, CARD_R,
-                 0.06f * (1 - ek)); /* (still when open: the video's rectangle cannot scale with it) */
+                 (SB_REMOTE_PAD && r->isCw ? 0.15f : 0.06f) * (1 - ek));
     if (ex > 0)
       gfx_rrect(ox, cy, ow, ch, CARD_R, PAGE2);
     float sd = L.slot ? (r->col - r->pos.v) : 0; /* the slot: the title before, under the new one fading in */
@@ -4236,8 +4240,8 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
       gfx_opacity_pop();
     if (hp > 0)
       hold_trace_draw(x, cy, cw, ch, CARD_R, ease_apply(EASE_IN_OUT, hp));
-    if (card_is_channel(&r->items.items[r->col]))
-      lift_ring(lk, ox, cy, ow, ch, CARD_R); /* a channel's tile does not open: its focus is the lift and the ring */
+    if ((SB_REMOTE_PAD && r->isCw && ek < 0.999f) || card_is_channel(&r->items.items[r->col]))
+      lift_ring(lk, ox, cy, ow, ch, CARD_R);
     lift_end(lk, ox, cy, ow, ch, CARD_R);
     if (b->cine && ek > 0.001f)
       cine_card_art(&r->items.items[r->col], ox, cy, ow, ch, ek * (1 - sd), rtl);
@@ -4246,11 +4250,13 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
       float va = btr_card_alpha();
       if (va > 0.001f) {
         gfx_hole(ox, cy, ow, ch, CARD_R, va);
-        gfx_ring(ox, cy, ow, ch, CARD_R, 3, WHITE_A((int)(235 * va)));
         if (b->cine)
           cine_card_art(&r->items.items[r->col], ox, cy, ow, ch, va, rtl); /* the logo over the trailer, as Netflix's
                                                                                 (the hole had wiped it) */
       }
+      float edge = SB_REMOTE_PAD && r->isCw ? 1 : va;
+      if (edge > 0.001f)
+        gfx_ring(ox, cy, ow, ch, CARD_R, 3, WHITE_A((int)(235 * edge)));
     } /* the video shows through, under the card's own edge */
     if (b->cine && r->extra > 0)
       cine_details(b, rtl ? ox + ow : ox, cy + ch + 24, rtl, r->wide);

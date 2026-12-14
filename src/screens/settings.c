@@ -1345,7 +1345,8 @@ static void build(void) {
           "Auto converts DTS when this TV can’t play it. Convert always tries, and plays the original sound if that "
           "fails. Off leaves DTS to the TV (TrueHD is still converted)",
           DTSM, 3, "auto");
-  set_s(&audS[naud++], "uiSound", "Interface sounds", "A soft click as you move between titles", OO, 2, "false");
+  set_s(&audS[naud++], "uiSound", "Interface sounds", "A soft click as you move between titles", OO, 2,
+        UI_SOUND_DEFAULT);
   set_s(&audS[naud++], "uiSoundVol", "Interface sound level",
         SB_PRECISE_POINTER_NAV ? "Relative to system volume" : "Of the TV\xe2\x80\x99s volume", SVOL, 10, "30");
   set_s(&prefBase[PB_AUTO], "enableDefaultAudioTrack", "Auto audio track",

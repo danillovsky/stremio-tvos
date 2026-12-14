@@ -3776,6 +3776,40 @@ static void commit_seek(void) {
     P.seekOffset = 0;
   commit_seek_mode(0);
 }
+static int remoteScrub;
+static float remoteScrubX;
+static double remoteScrubAt;
+int player_remote_pad_touch(int type, float x) {
+  if (type == 0) {
+    if (!P.open || !P.live || P.closing || P.failed || P.mode != 1 || P.row != 1 || P.menu || P.ssOn || dur() <= 0)
+      return 0;
+    remoteScrub = 1;
+    remoteScrubX = x;
+    remoteScrubAt = P.seekT >= 0 ? P.seekT : video_time();
+    P.barDown = 1;
+    P.scrub = 1;
+    P.skOn = 0;
+    return 1;
+  }
+  if (!remoteScrub)
+    return 0;
+  double d = dur();
+  if (d > 0) {
+    P.seekT = fmin(fmax(remoteScrubAt + (x - remoteScrubX) * d * 0.20, 0), fmax(d - 1, 0));
+    P.seekCommitAt = now_() + 1e6;
+  }
+  app_touch();
+  P.lastAct = now_();
+  arm_hide();
+  if (type == 2) {
+    remoteScrub = 0;
+    P.barDown = 0;
+    P.scrub = 0;
+    if (P.seekT >= 0)
+      commit_seek();
+  }
+  return 1;
+}
 static void cancel_seek(void) {
   P.seekT = -1;
   P.seekLast = -1;
@@ -5684,6 +5718,10 @@ static void act(const char *id) {
 static void back(void) {
   if (P.closing)
     return;
+  if (remoteScrub) {
+    player_key_cancel();
+    return;
+  }
   if (P.locked) {
     ph_chip_show();
     return;
@@ -10355,6 +10393,12 @@ static void ph_rate_sync(void) {
 }
 /* ---- Play/Pause hold: a short release toggles; a long press temporarily plays at 2x ---- */
 void player_key_cancel(void) {
+  if (remoteScrub) {
+    remoteScrub = 0;
+    P.barDown = 0;
+    P.scrub = 0;
+    cancel_seek();
+  }
   int active = P.playHold.active;
   memset(&P.playHold, 0, sizeof P.playHold);
   mo_to(&P.playHoldA, 0, .3f, C_EASE, 0);
@@ -11499,6 +11543,11 @@ void player_touch_cancel(void) {
   TP.menuDrag = 0;
   TP.lastUpMs = 0;
   P.scrub = 0;
+  if (remoteScrub) {
+    remoteScrub = 0;
+    P.barDown = 0;
+    cancel_seek();
+  }
   if (TP.onBar) {
     P.barDown = 0;
     cancel_seek();
